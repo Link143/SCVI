@@ -16,11 +16,10 @@ public class VisitaService {
         this.periodoDAO = new PeriodoDAO();
     }
 
-    // Método adaptado para recibir el objeto completo y devolver boolean
     public boolean registrarNuevaVisita(Visita v) {
         Periodo periodoActivo = periodoDAO.obtenerPeriodoActivo();
         if (periodoActivo == null) {
-            return false; // No hay periodo abierto
+            return false;
         }
         v.setIdPeriodo(periodoActivo.getIdPeriodo());
         return visitaDAO.registrarVisita(v);
@@ -47,7 +46,6 @@ public class VisitaService {
         return exito ? "OK" : "Error al activar el formulario de la visita en la base de datos.";
     }
 
-
     public boolean guardarTransporte(int idVisita, String chofer, int capacidad) {
         return visitaDAO.guardarTransporte(idVisita, chofer, capacidad);
     }
@@ -60,12 +58,18 @@ public class VisitaService {
         return visitaDAO.actualizarAsistencia(idVisita, idAlumno, asistio);
     }
 
-    public String guardarEvidenciasPDF(int idVisita, String rutaReporte, String rutaAcuse) {
-        if (rutaReporte == null || rutaReporte.trim().isEmpty() || rutaAcuse == null || rutaAcuse.trim().isEmpty()) {
-            return "Error: Debes adjuntar ambos documentos PDF.";
+    public String guardarEvidenciasYGenerarReporte(int idVisita, String rutaAcuse) {
+        if (rutaAcuse == null || rutaAcuse.trim().isEmpty()) {
+            return "Error: Debes adjuntar el acuse firmado.";
         }
-        boolean exito = visitaDAO.guardarEvidenciasPDF(idVisita, rutaReporte, rutaAcuse);
-        return exito ? "OK" : "Error al guardar las evidencias.";
+
+        String rutaReporteGen = visitaDAO.generarYGuardarReporteGeneral(idVisita);
+        if (rutaReporteGen == null) {
+            return "Error al generar automáticamente el Reporte General en PDF.";
+        }
+
+        boolean exito = visitaDAO.guardarEvidenciasPDF(idVisita, rutaReporteGen, rutaAcuse);
+        return exito ? "OK" : "Error al guardar las evidencias en la base de datos.";
     }
 
     public String evaluarSolicitud(int idVisita, String nuevoEstado, int idCoordinacion, String rutaPres, String rutaAgra) {
@@ -103,12 +107,9 @@ public class VisitaService {
     }
 
     public String evaluarSolicitudYGenerarPDF(int idVisita, String nuevoEstado, int idCoordinacion) {
-        // 1. Actualizamos el estado en la BD
         boolean exito = visitaDAO.evaluarVisita(idVisita, nuevoEstado, idCoordinacion, "", "");
 
         if (exito && "Aceptada".equals(nuevoEstado)) {
-            // 2. Si fue aceptada, generamos el PDF
-            // (Necesitamos un método en el DAO que nos devuelva la Visita, Empresa, Docente y Materia)
             String rutaPdf = visitaDAO.generarYGuardarCartaPresentacion(idVisita);
             if (rutaPdf != null) {
                 visitaDAO.actualizarRutaCartaPresentacion(idVisita, rutaPdf);
@@ -118,13 +119,10 @@ public class VisitaService {
         return exito ? "OK" : "Error al guardar la evaluación.";
     }
 
-
     public String concluirVisitaYGenerarPDF(int idVisita, int idCoordinacion) {
-        // 1. Actualizamos el estado en la BD a 'Concluida'
         boolean exito = visitaDAO.concluirVisita(idVisita, idCoordinacion);
 
         if (exito) {
-            // 2. Generamos el PDF de Agradecimiento
             String rutaPdf = visitaDAO.generarYGuardarCartaAgradecimiento(idVisita);
             if (rutaPdf != null) {
                 visitaDAO.actualizarRutaCartaAgradecimiento(idVisita, rutaPdf);
@@ -135,12 +133,18 @@ public class VisitaService {
     }
 
     public String evaluarSolicitudConTransporte(int idVisita, String nuevoEstado, int idCoordinacion, String nombreChofer) {
-        // Capacidad fija para las Vans (18 pasajeros)
         int capacidadFija = 18;
         boolean exito = visitaDAO.asignarTransporteYEvaluar(idVisita, nuevoEstado, idCoordinacion, nombreChofer, capacidadFija);
+
+        if (exito && "Aceptada".equals(nuevoEstado)) {
+            String rutaPdf = visitaDAO.generarYGuardarCartaPresentacion(idVisita);
+            if (rutaPdf != null) {
+                visitaDAO.actualizarRutaCartaPresentacion(idVisita, rutaPdf);
+            }
+        }
+
         return exito ? "OK" : "Error al guardar la evaluación y transporte.";
     }
-
 
     public String registrarNssAlumno(int idAlumno, int idVisita, String nss) {
         if (nss == null || !nss.matches("\\d{11}")) {
@@ -153,5 +157,4 @@ public class VisitaService {
     public List<Object[]> obtenerVisitasParaReportes() {
         return visitaDAO.obtenerVisitasParaReportes();
     }
-
 }

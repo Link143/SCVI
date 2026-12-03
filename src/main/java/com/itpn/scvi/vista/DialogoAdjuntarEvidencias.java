@@ -26,16 +26,15 @@ public class DialogoAdjuntarEvidencias extends JDialog {
     private final VisitaService visitaService;
     private final VistaDocente vistaPadre;
 
-    private JTextField txtReporteGeneral;
     private JTextField txtAcuse;
 
     public DialogoAdjuntarEvidencias(VistaDocente padre, Docente docente, int idVisita) {
-        super(padre, "Adjuntar Evidencias PDF", true);
+        super(padre, "Adjuntar Acuse Firmado", true);
         this.vistaPadre = padre;
         this.idVisita = idVisita;
         this.visitaService = new VisitaService();
 
-        setSize(600, 450);
+        setSize(600, 410);
         setLocationRelativeTo(padre);
         setLayout(new BorderLayout());
         getContentPane().setBackground(COLOR_FONDO_LIENZO);
@@ -58,7 +57,7 @@ public class DialogoAdjuntarEvidencias extends JDialog {
         lblTitulo.setForeground(Color.WHITE);
         lblTitulo.setFont(new Font("SansSerif", Font.BOLD, 16));
 
-        JLabel lblSub = new JLabel("Adjunta ambos archivos en formato PDF para remitir el expediente a Coordinación");
+        JLabel lblSub = new JLabel("Adjunta el acuse sellado; el sistema generará el Reporte General en PDF");
         lblSub.setForeground(new Color(0x94A3B8));
         lblSub.setFont(new Font("SansSerif", Font.PLAIN, 12));
 
@@ -74,26 +73,38 @@ public class DialogoAdjuntarEvidencias extends JDialog {
         barra.add(lineaGuinda, BorderLayout.SOUTH);
         add(barra, BorderLayout.NORTH);
 
-        // Contenedor de tarjetas de archivo
+        // Cuerpo principal
         JPanel cuerpo = new JPanel();
         cuerpo.setLayout(new BoxLayout(cuerpo, BoxLayout.Y_AXIS));
         cuerpo.setBackground(COLOR_FONDO_LIENZO);
         cuerpo.setBorder(new EmptyBorder(20, 24, 20, 24));
 
-        txtReporteGeneral = new JTextField();
-        txtAcuse = new JTextField();
-
-        cuerpo.add(crearTarjetaDocumento(
-                "Reporte General de la Visita (PDF)",
-                "Memoria descriptiva y evidencias fotográficas elaboradas por el docente",
-                txtReporteGeneral
+        // Banner informativo sobre el Reporte General automático
+        JPanel cardAuto = new JPanel(new BorderLayout(12, 0));
+        cardAuto.setBackground(new Color(0xEFF6FF));
+        cardAuto.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(1, 4, 1, 1, COLOR_PRIMARIO_AZUL),
+                new EmptyBorder(12, 16, 12, 16)
         ));
-        cuerpo.add(Box.createVerticalStrut(14));
-        cuerpo.add(crearTarjetaDocumento(
+        cardAuto.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+        JLabel lblInfo = new JLabel("<html><body style='width: 470px; color:#1E3A8A;'>"
+                + "<div style='font-size:12.5px; font-weight:bold; margin-bottom:3px;'>Generación automática de Reporte General</div>"
+                + "<div style='font-size:11.5px;'>El sistema creará automáticamente el <b>Reporte General en PDF</b> con los datos de la visita y la lista de asistencia. Solo debes adjuntar el acuse firmado por la empresa.</div>"
+                + "</body></html>");
+        cardAuto.add(lblInfo, BorderLayout.CENTER);
+
+        // Tarjeta de carga del Acuse Firmado
+        txtAcuse = new JTextField();
+        JPanel cardAcuse = crearTarjetaDocumento(
                 "Acuse de Recibo Firmado (PDF)",
                 "Comprobante oficial sellado y firmado por la empresa receptora",
                 txtAcuse
-        ));
+        );
+
+        cuerpo.add(cardAuto);
+        cuerpo.add(Box.createVerticalStrut(14));
+        cuerpo.add(cardAcuse);
 
         add(cuerpo, BorderLayout.CENTER);
 
@@ -110,7 +121,7 @@ public class DialogoAdjuntarEvidencias extends JDialog {
         btnCancelar.putClientProperty(FlatClientProperties.STYLE, "arc: 8; borderColor: #CBD5E1; borderWidth: 1; margin: 7,16,7,16");
         btnCancelar.addActionListener(e -> dispose());
 
-        JButton btnGuardar = new JButton("Guardar Evidencias");
+        JButton btnGuardar = new JButton("Guardar y Generar Reporte");
         btnGuardar.setBackground(COLOR_PRIMARIO_AZUL);
         btnGuardar.setForeground(Color.WHITE);
         btnGuardar.setFont(new Font("SansSerif", Font.BOLD, 12));
@@ -132,7 +143,6 @@ public class DialogoAdjuntarEvidencias extends JDialog {
         ));
         card.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        // Fila superior: ícono PDF + título + badge de estado
         JPanel top = new JPanel(new BorderLayout(12, 0));
         top.setOpaque(false);
 
@@ -169,7 +179,6 @@ public class DialogoAdjuntarEvidencias extends JDialog {
         top.add(textos, BorderLayout.CENTER);
         top.add(contBadge, BorderLayout.EAST);
 
-        // Fila inferior: ruta + botón seleccionar
         JPanel filaArchivo = new JPanel(new BorderLayout(10, 0));
         filaArchivo.setOpaque(false);
 
@@ -238,21 +247,19 @@ public class DialogoAdjuntarEvidencias extends JDialog {
     private void seleccionarPDF(JTextField campoTexto) {
         JFileChooser fileChooser = new JFileChooser();
         fileChooser.setFileFilter(new javax.swing.filechooser.FileNameExtensionFilter("Archivos PDF", "pdf"));
-        int seleccion = fileChooser.showOpenDialog(this);
-        if (seleccion == JFileChooser.APPROVE_OPTION) {
+        if (fileChooser.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) {
             File archivo = fileChooser.getSelectedFile();
             campoTexto.setText(archivo.getAbsolutePath());
         }
     }
 
     private void guardarEvidencias() {
-        String rutaRep = txtReporteGeneral.getText();
         String rutaAcu = txtAcuse.getText();
 
-        String resultado = visitaService.guardarEvidenciasPDF(idVisita, rutaRep, rutaAcu);
+        String resultado = visitaService.guardarEvidenciasYGenerarReporte(idVisita, rutaAcu);
 
         if ("OK".equals(resultado)) {
-            JOptionPane.showMessageDialog(this, "Evidencias adjuntadas correctamente.", "Éxito", JOptionPane.INFORMATION_MESSAGE);
+            JOptionPane.showMessageDialog(this, "Acuse guardado y Reporte General generado automáticamente.", "Éxito", JOptionPane.INFORMATION_MESSAGE);
             dispose();
             vistaPadre.actualizarTabla();
         } else {
@@ -260,3 +267,4 @@ public class DialogoAdjuntarEvidencias extends JDialog {
         }
     }
 }
+

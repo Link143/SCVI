@@ -30,7 +30,7 @@ public class DialogoGestionVisita extends JDialog {
 
     private JComboBox<String> cbEstado;
     private JComboBox<String> cbChofer;
-    private JPanel panelTransporte; // Ahora es atributo de clase
+    private JLabel lblEstadoTransporte;
     private JButton btnGuardar;
 
     public DialogoGestionVisita(VistaCoordinador padre, Coordinacion coordinador, int idVisita, String empresa, String estadoActual) {
@@ -42,8 +42,7 @@ public class DialogoGestionVisita extends JDialog {
         this.estadoActual = estadoActual;
         this.visitaService = new VisitaService();
 
-        // Tamaño fijo grande para que quepa el panel de transporte sin redimensionar
-        setSize(580, 530);
+        setSize(580, 540);
         setLocationRelativeTo(padre);
         setLayout(new BorderLayout());
         getContentPane().setBackground(COLOR_FONDO_LIENZO);
@@ -123,7 +122,7 @@ public class DialogoGestionVisita extends JDialog {
         cuerpo.add(cardResumen);
         cuerpo.add(Box.createVerticalStrut(14));
 
-        // Tarjeta 2: Contenido dinámico según el estado
+        // Tarjeta 2: Contenido según estado actual
         if (!"Aceptada".equals(estadoActual) && !"Concluida".equals(estadoActual)) {
             JPanel cardDecision = new JPanel();
             cardDecision.setLayout(new BoxLayout(cardDecision, BoxLayout.Y_AXIS));
@@ -148,8 +147,8 @@ public class DialogoGestionVisita extends JDialog {
             cbEstado.setAlignmentX(Component.LEFT_ALIGNMENT);
             cbEstado.putClientProperty(FlatClientProperties.STYLE, "arc: 8");
 
-            // Subpanel de transporte
-            panelTransporte = new JPanel();
+            // Panel de Transporte SIEMPRE visible
+            JPanel panelTransporte = new JPanel();
             panelTransporte.setLayout(new BoxLayout(panelTransporte, BoxLayout.Y_AXIS));
             panelTransporte.setBackground(new Color(0xEFF6FF));
             panelTransporte.setBorder(BorderFactory.createCompoundBorder(
@@ -157,7 +156,6 @@ public class DialogoGestionVisita extends JDialog {
                     new EmptyBorder(12, 14, 14, 14)
             ));
             panelTransporte.setAlignmentX(Component.LEFT_ALIGNMENT);
-            panelTransporte.setVisible(false); // Oculto inicialmente
 
             JPanel headTrans = new JPanel(new BorderLayout());
             headTrans.setOpaque(false);
@@ -182,17 +180,30 @@ public class DialogoGestionVisita extends JDialog {
             cbChofer.setAlignmentX(Component.LEFT_ALIGNMENT);
             cbChofer.putClientProperty(FlatClientProperties.STYLE, "arc: 8");
 
+            boolean inicialAceptada = "Aceptada".equals(cbEstado.getSelectedItem());
+            cbChofer.setEnabled(inicialAceptada);
+
+            lblEstadoTransporte = new JLabel(inicialAceptada
+                    ? "Transporte institucional habilitado para asignación"
+                    : "Disponible únicamente al aprobar la visita");
+            lblEstadoTransporte.setFont(new Font("SansSerif", Font.PLAIN, 11));
+            lblEstadoTransporte.setForeground(inicialAceptada ? new Color(0x1E40AF) : COLOR_TEXTO_SECUND);
+            lblEstadoTransporte.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+            cbEstado.addActionListener((ActionEvent e) -> {
+                boolean isAceptada = "Aceptada".equals(cbEstado.getSelectedItem());
+                cbChofer.setEnabled(isAceptada);
+                lblEstadoTransporte.setText(isAceptada
+                        ? "Transporte institucional habilitado para asignación"
+                        : "Bloqueado: no se asigna unidad si la solicitud es rechazada o reprogramada");
+                lblEstadoTransporte.setForeground(isAceptada ? new Color(0x1E40AF) : COLOR_TEXTO_SECUND);
+            });
+
             panelTransporte.add(headTrans);
             panelTransporte.add(Box.createVerticalStrut(8));
             panelTransporte.add(cbChofer);
-
-            // Listener para mostrar/ocultar el panel sin redimensionar la ventana
-            cbEstado.addActionListener((ActionEvent e) -> {
-                boolean isAceptada = "Aceptada".equals(cbEstado.getSelectedItem());
-                panelTransporte.setVisible(isAceptada);
-                revalidate();
-                repaint();
-            });
+            panelTransporte.add(Box.createVerticalStrut(6));
+            panelTransporte.add(lblEstadoTransporte);
 
             cardDecision.add(lblSec);
             cardDecision.add(Box.createVerticalStrut(8));
@@ -216,7 +227,7 @@ public class DialogoGestionVisita extends JDialog {
             JLabel lblAviso = new JLabel("<html><body style='width: 440px; color:#065F46;'>"
                     + "<div style='font-size:13px; font-weight:bold; margin-bottom:6px;'>Visita aprobada y en curso</div>"
                     + "<div style='font-size:12px;'>El transporte institucional ya fue asignado por Coordinación.<br><br>"
-                    + "Una vez que el docente haya subido todas las evidencias requeridas, puedes <b>concluir el expediente</b> y generar la Carta de Agradecimiento oficial.</div>"
+                    + "Una vez que el docente haya subido el acuse firmado (y el sistema generado el Reporte General), puedes <b>concluir el expediente</b> y generar la Carta de Agradecimiento oficial.</div>"
                     + "</body></html>");
             cardCurso.add(lblAviso, BorderLayout.CENTER);
             cuerpo.add(cardCurso);
