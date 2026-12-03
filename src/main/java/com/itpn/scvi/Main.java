@@ -23,7 +23,7 @@ public class Main {
 
         SwingUtilities.invokeLater(() -> {
             LoginView ventanaLogin = new LoginView();
-            vengittanaLogin.setVisible(true);
+            ventanaLogin.setVisible(true);
         });
     }
 
