@@ -1,0 +1,346 @@
+package com.itpn.scvi.vista;
+
+import com.formdev.flatlaf.FlatClientProperties;
+import com.itpn.scvi.modelo.Coordinacion;
+import com.itpn.scvi.servicio.VisitaService;
+
+import javax.swing.*;
+import javax.swing.border.EmptyBorder;
+import java.awt.*;
+import java.awt.event.ActionEvent;
+
+public class DialogoGestionVisita extends JDialog {
+
+    private static final Color COLOR_BARRA_OSCURA = new Color(0x0B1220);
+    private static final Color COLOR_ACENTO_GUINDA  = new Color(0x881337);
+    private static final Color COLOR_PRIMARIO_AZUL  = new Color(0x1B396A);
+    private static final Color COLOR_FONDO_LIENZO   = new Color(0xF1F5F9);
+    private static final Color COLOR_TARJETA        = Color.WHITE;
+    private static final Color COLOR_BORDE_SUAVE    = new Color(0xDCE3EC);
+    private static final Color COLOR_TEXTO_OSCURO   = new Color(0x0F172A);
+    private static final Color COLOR_TEXTO_SECUND   = new Color(0x64748B);
+    private static final Color COLOR_VERDE          = new Color(0x059669);
+
+    private final int idVisita;
+    private final String empresa;
+    private final String estadoActual;
+    private final Coordinacion coordinador;
+    private final VisitaService visitaService;
+    private final VistaCoordinador vistaPadre;
+
+    private JComboBox<String> cbEstado;
+    private JComboBox<String> cbChofer;
+    private JPanel panelTransporte; // Ahora es atributo de clase
+    private JButton btnGuardar;
+
+    public DialogoGestionVisita(VistaCoordinador padre, Coordinacion coordinador, int idVisita, String empresa, String estadoActual) {
+        super(padre, "Expediente de Visita", true);
+        this.vistaPadre = padre;
+        this.coordinador = coordinador;
+        this.idVisita = idVisita;
+        this.empresa = empresa;
+        this.estadoActual = estadoActual;
+        this.visitaService = new VisitaService();
+
+        // Tamaño fijo grande para que quepa el panel de transporte sin redimensionar
+        setSize(580, 530);
+        setLocationRelativeTo(padre);
+        setLayout(new BorderLayout());
+        getContentPane().setBackground(COLOR_FONDO_LIENZO);
+
+        inicializarComponentes();
+    }
+
+    private void inicializarComponentes() {
+        // Cabecera institucional
+        JPanel barra = new JPanel(new BorderLayout());
+        barra.setBackground(COLOR_BARRA_OSCURA);
+        barra.setPreferredSize(new Dimension(0, 62));
+
+        JPanel textos = new JPanel();
+        textos.setLayout(new BoxLayout(textos, BoxLayout.Y_AXIS));
+        textos.setOpaque(false);
+        textos.setBorder(new EmptyBorder(10, 24, 10, 24));
+
+        JLabel lblTitulo = new JLabel("Expediente de Visita  •  V-" + idVisita);
+        lblTitulo.setForeground(Color.WHITE);
+        lblTitulo.setFont(new Font("SansSerif", Font.BOLD, 16));
+
+        JLabel lblSub = new JLabel("Revisión de solicitud, asignación de transporte y cierre documental");
+        lblSub.setForeground(new Color(0x94A3B8));
+        lblSub.setFont(new Font("SansSerif", Font.PLAIN, 12));
+
+        textos.add(lblTitulo);
+        textos.add(Box.createVerticalStrut(2));
+        textos.add(lblSub);
+
+        JPanel lineaGuinda = new JPanel();
+        lineaGuinda.setBackground(COLOR_ACENTO_GUINDA);
+        lineaGuinda.setPreferredSize(new Dimension(0, 3));
+
+        barra.add(textos, BorderLayout.CENTER);
+        barra.add(lineaGuinda, BorderLayout.SOUTH);
+        add(barra, BorderLayout.NORTH);
+
+        // Cuerpo principal
+        JPanel cuerpo = new JPanel();
+        cuerpo.setLayout(new BoxLayout(cuerpo, BoxLayout.Y_AXIS));
+        cuerpo.setBackground(COLOR_FONDO_LIENZO);
+        cuerpo.setBorder(new EmptyBorder(20, 24, 20, 24));
+
+        // Tarjeta 1: Resumen de la visita
+        JPanel cardResumen = new JPanel(new BorderLayout(12, 0));
+        cardResumen.setBackground(COLOR_TARJETA);
+        cardResumen.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(COLOR_BORDE_SUAVE, 1),
+                new EmptyBorder(14, 18, 14, 18)
+        ));
+        cardResumen.setMaximumSize(new Dimension(Integer.MAX_VALUE, 74));
+        cardResumen.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+        JPanel infoEmpresa = new JPanel();
+        infoEmpresa.setLayout(new BoxLayout(infoEmpresa, BoxLayout.Y_AXIS));
+        infoEmpresa.setOpaque(false);
+
+        JLabel lblEtqEmp = new JLabel("EMPRESA DESTINO");
+        lblEtqEmp.setFont(new Font("SansSerif", Font.BOLD, 10));
+        lblEtqEmp.setForeground(COLOR_TEXTO_SECUND);
+
+        JLabel lblNomEmp = new JLabel(empresa);
+        lblNomEmp.setFont(new Font("SansSerif", Font.BOLD, 15));
+        lblNomEmp.setForeground(COLOR_TEXTO_OSCURO);
+
+        infoEmpresa.add(lblEtqEmp);
+        infoEmpresa.add(Box.createVerticalStrut(3));
+        infoEmpresa.add(lblNomEmp);
+
+        JPanel contBadge = new JPanel(new GridBagLayout());
+        contBadge.setOpaque(false);
+        contBadge.add(crearPillEstado(estadoActual));
+
+        cardResumen.add(infoEmpresa, BorderLayout.CENTER);
+        cardResumen.add(contBadge, BorderLayout.EAST);
+        cuerpo.add(cardResumen);
+        cuerpo.add(Box.createVerticalStrut(14));
+
+        // Tarjeta 2: Contenido dinámico según el estado
+        if (!"Aceptada".equals(estadoActual) && !"Concluida".equals(estadoActual)) {
+            JPanel cardDecision = new JPanel();
+            cardDecision.setLayout(new BoxLayout(cardDecision, BoxLayout.Y_AXIS));
+            cardDecision.setBackground(COLOR_TARJETA);
+            cardDecision.setBorder(BorderFactory.createCompoundBorder(
+                    BorderFactory.createLineBorder(COLOR_BORDE_SUAVE, 1),
+                    new EmptyBorder(16, 18, 18, 18)
+            ));
+            cardDecision.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+            JLabel lblSec = new JLabel("DICTAMEN DE COORDINACIÓN");
+            lblSec.setFont(new Font("SansSerif", Font.BOLD, 10));
+            lblSec.setForeground(COLOR_PRIMARIO_AZUL);
+            lblSec.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+            JLabel lblNuevoEst = crearLabel("Selecciona la resolución para esta solicitud:");
+            lblNuevoEst.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+            cbEstado = new JComboBox<>(new String[]{"Aceptada", "Rechazada", "Reprogramacion"});
+            cbEstado.setMaximumSize(new Dimension(Integer.MAX_VALUE, 38));
+            cbEstado.setPreferredSize(new Dimension(0, 38));
+            cbEstado.setAlignmentX(Component.LEFT_ALIGNMENT);
+            cbEstado.putClientProperty(FlatClientProperties.STYLE, "arc: 8");
+
+            // Subpanel de transporte
+            panelTransporte = new JPanel();
+            panelTransporte.setLayout(new BoxLayout(panelTransporte, BoxLayout.Y_AXIS));
+            panelTransporte.setBackground(new Color(0xEFF6FF));
+            panelTransporte.setBorder(BorderFactory.createCompoundBorder(
+                    BorderFactory.createLineBorder(new Color(0xBFDBFE), 1),
+                    new EmptyBorder(12, 14, 14, 14)
+            ));
+            panelTransporte.setAlignmentX(Component.LEFT_ALIGNMENT);
+            panelTransporte.setVisible(false); // Oculto inicialmente
+
+            JPanel headTrans = new JPanel(new BorderLayout());
+            headTrans.setOpaque(false);
+            headTrans.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+            JLabel lblChoferInfo = crearLabel("Asignar Chofer Oficial:");
+
+            JLabel badgeVan = new JLabel("Capacidad Van: 18 personas");
+            badgeVan.setFont(new Font("SansSerif", Font.BOLD, 11));
+            badgeVan.setForeground(new Color(0x1E40AF));
+
+            headTrans.add(lblChoferInfo, BorderLayout.WEST);
+            headTrans.add(badgeVan, BorderLayout.EAST);
+
+            cbChofer = new JComboBox<>(new String[]{
+                    "Juan Pérez (Unidad 01)",
+                    "Carlos Ruiz (Unidad 02)",
+                    "Miguel Sánchez (Unidad 03)"
+            });
+            cbChofer.setMaximumSize(new Dimension(Integer.MAX_VALUE, 38));
+            cbChofer.setPreferredSize(new Dimension(0, 38));
+            cbChofer.setAlignmentX(Component.LEFT_ALIGNMENT);
+            cbChofer.putClientProperty(FlatClientProperties.STYLE, "arc: 8");
+
+            panelTransporte.add(headTrans);
+            panelTransporte.add(Box.createVerticalStrut(8));
+            panelTransporte.add(cbChofer);
+
+            // Listener para mostrar/ocultar el panel sin redimensionar la ventana
+            cbEstado.addActionListener((ActionEvent e) -> {
+                boolean isAceptada = "Aceptada".equals(cbEstado.getSelectedItem());
+                panelTransporte.setVisible(isAceptada);
+                revalidate();
+                repaint();
+            });
+
+            cardDecision.add(lblSec);
+            cardDecision.add(Box.createVerticalStrut(8));
+            cardDecision.add(lblNuevoEst);
+            cardDecision.add(Box.createVerticalStrut(6));
+            cardDecision.add(cbEstado);
+            cardDecision.add(Box.createVerticalStrut(14));
+            cardDecision.add(panelTransporte);
+
+            cuerpo.add(cardDecision);
+
+        } else if ("Aceptada".equals(estadoActual)) {
+            JPanel cardCurso = new JPanel(new BorderLayout(12, 0));
+            cardCurso.setBackground(new Color(0xF0FDF4));
+            cardCurso.setBorder(BorderFactory.createCompoundBorder(
+                    BorderFactory.createMatteBorder(1, 4, 1, 1, COLOR_VERDE),
+                    new EmptyBorder(16, 18, 16, 18)
+            ));
+            cardCurso.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+            JLabel lblAviso = new JLabel("<html><body style='width: 440px; color:#065F46;'>"
+                    + "<div style='font-size:13px; font-weight:bold; margin-bottom:6px;'>Visita aprobada y en curso</div>"
+                    + "<div style='font-size:12px;'>El transporte institucional ya fue asignado por Coordinación.<br><br>"
+                    + "Una vez que el docente haya subido todas las evidencias requeridas, puedes <b>concluir el expediente</b> y generar la Carta de Agradecimiento oficial.</div>"
+                    + "</body></html>");
+            cardCurso.add(lblAviso, BorderLayout.CENTER);
+            cuerpo.add(cardCurso);
+
+        } else {
+            JPanel cardConcluida = new JPanel(new BorderLayout(12, 0));
+            cardConcluida.setBackground(new Color(0xEFF6FF));
+            cardConcluida.setBorder(BorderFactory.createCompoundBorder(
+                    BorderFactory.createMatteBorder(1, 4, 1, 1, COLOR_PRIMARIO_AZUL),
+                    new EmptyBorder(16, 18, 16, 18)
+            ));
+            cardConcluida.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+            JLabel lblAviso = new JLabel("<html><body style='width: 440px; color:#1E3A8A;'>"
+                    + "<div style='font-size:13px; font-weight:bold; margin-bottom:6px;'>Expediente concluido exitosamente</div>"
+                    + "<div style='font-size:12px;'>Toda la documentación, evidencias y carta de agradecimiento han sido generadas y archivadas en el sistema.</div>"
+                    + "</body></html>");
+            cardConcluida.add(lblAviso, BorderLayout.CENTER);
+            cuerpo.add(cardConcluida);
+        }
+
+        add(cuerpo, BorderLayout.CENTER);
+
+        // Barra inferior de acciones
+        JPanel panelBotones = new JPanel(new FlowLayout(FlowLayout.RIGHT, 12, 12));
+        panelBotones.setBackground(COLOR_TARJETA);
+        panelBotones.setBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, COLOR_BORDE_SUAVE));
+
+        JButton btnCerrar = new JButton("Cerrar");
+        btnCerrar.setFont(new Font("SansSerif", Font.BOLD, 12));
+        btnCerrar.setForeground(COLOR_TEXTO_OSCURO);
+        btnCerrar.setBackground(Color.WHITE);
+        btnCerrar.setCursor(new Cursor(Cursor.HAND_CURSOR));
+        btnCerrar.putClientProperty(FlatClientProperties.STYLE, "arc: 8; borderColor: #CBD5E1; borderWidth: 1; margin: 7,16,7,16");
+        btnCerrar.addActionListener(e -> dispose());
+        panelBotones.add(btnCerrar);
+
+        if ("Aceptada".equals(estadoActual)) {
+            btnGuardar = new JButton("Concluir y Generar Carta");
+            btnGuardar.setBackground(COLOR_VERDE);
+            btnGuardar.setForeground(Color.WHITE);
+            btnGuardar.setFont(new Font("SansSerif", Font.BOLD, 12));
+            btnGuardar.setCursor(new Cursor(Cursor.HAND_CURSOR));
+            btnGuardar.putClientProperty(FlatClientProperties.STYLE, "arc: 8; borderWidth: 0; margin: 7,18,7,18");
+            btnGuardar.addActionListener(e -> concluirVisita());
+            panelBotones.add(btnGuardar);
+        } else if (!"Concluida".equals(estadoActual)) {
+            btnGuardar = new JButton("Guardar Evaluación");
+            btnGuardar.setBackground(COLOR_PRIMARIO_AZUL);
+            btnGuardar.setForeground(Color.WHITE);
+            btnGuardar.setFont(new Font("SansSerif", Font.BOLD, 12));
+            btnGuardar.setCursor(new Cursor(Cursor.HAND_CURSOR));
+            btnGuardar.putClientProperty(FlatClientProperties.STYLE, "arc: 8; borderWidth: 0; margin: 7,18,7,18");
+            btnGuardar.addActionListener(e -> guardarEvaluacion());
+            panelBotones.add(btnGuardar);
+        }
+
+        add(panelBotones, BorderLayout.SOUTH);
+    }
+
+    private JLabel crearPillEstado(String estado) {
+        Color fondo, texto;
+        switch (estado) {
+            case "Aceptada" -> { fondo = new Color(0xD1FAE5); texto = new Color(0x065F46); }
+            case "Concluida" -> { fondo = new Color(0xDBEAFE); texto = new Color(0x1E40AF); }
+            case "Rechazada" -> { fondo = new Color(0xFEE2E2); texto = new Color(0x991B1B); }
+            default -> { fondo = new Color(0xFEF3C7); texto = new Color(0x92400E); }
+        }
+        JLabel pill = new JLabel(estado) {
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setColor(fondo);
+                g2.fillRoundRect(0, 0, getWidth(), getHeight(), 14, 14);
+                g2.dispose();
+                super.paintComponent(g);
+            }
+        };
+        pill.setOpaque(false);
+        pill.setForeground(texto);
+        pill.setFont(new Font("SansSerif", Font.BOLD, 12));
+        pill.setBorder(new EmptyBorder(5, 12, 5, 12));
+        return pill;
+    }
+
+    private JLabel crearLabel(String texto) {
+        JLabel lbl = new JLabel(texto);
+        lbl.setFont(new Font("SansSerif", Font.BOLD, 12));
+        lbl.setForeground(COLOR_TEXTO_OSCURO);
+        return lbl;
+    }
+
+    private void guardarEvaluacion() {
+        String nuevoEstado = (String) cbEstado.getSelectedItem();
+        String nombreChofer = (String) cbChofer.getSelectedItem();
+
+        if ("Aceptada".equals(nuevoEstado) && nombreChofer == null) {
+            JOptionPane.showMessageDialog(this, "Debes seleccionar un chofer para aceptar la visita.", "Atención", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        String resultado = visitaService.evaluarSolicitudConTransporte(idVisita, nuevoEstado, coordinador.getIdCoordinacion(), nombreChofer);
+
+        if ("OK".equals(resultado)) {
+            JOptionPane.showMessageDialog(this, "Evaluación guardada.\nSi fue aceptada, el transporte quedó asignado.", "Éxito", JOptionPane.INFORMATION_MESSAGE);
+            dispose();
+            vistaPadre.cargarVisitasDesdeBD();
+        } else {
+            JOptionPane.showMessageDialog(this, resultado, "Error", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void concluirVisita() {
+        if (JOptionPane.showConfirmDialog(this, "¿Estás seguro de concluir esta visita?", "Confirmar Cierre", JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION) {
+            String res = visitaService.concluirVisitaYGenerarPDF(idVisita, coordinador.getIdCoordinacion());
+
+            if ("OK".equals(res)) {
+                JOptionPane.showMessageDialog(this, "Visita concluida. Carta de Agradecimiento generada.", "Éxito", JOptionPane.INFORMATION_MESSAGE);
+                dispose();
+                vistaPadre.cargarVisitasDesdeBD();
+            } else {
+                JOptionPane.showMessageDialog(this, res, "Error", JOptionPane.ERROR_MESSAGE);
+            }
+        }
+    }
+}
