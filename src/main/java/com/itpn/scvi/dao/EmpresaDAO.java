@@ -10,7 +10,7 @@ import java.util.List;
 public class EmpresaDAO {
     public List<Empresa> obtenerTodas() {
         List<Empresa> lista = new ArrayList<>();
-        String sql = "SELECT * FROM Empresa ORDER BY nombre";
+        String sql = "SELECT idEmpresa, nombre, calle, numeroExt, colonia, correo_electronico FROM Empresa ORDER BY nombre";
         try (Connection conn = ConexionDB.getConexion();
              PreparedStatement pstmt = conn.prepareStatement(sql);
              ResultSet rs = pstmt.executeQuery()) {
@@ -19,9 +19,10 @@ public class EmpresaDAO {
                 e.setIdEmpresa(rs.getInt("idEmpresa"));
                 e.setNombre(rs.getString("nombre"));
                 e.setCalle(rs.getString("calle"));
+                // numeroExt es INT NULL, lo manejamos como String
                 e.setNumeroExt(rs.getString("numeroExt"));
                 e.setColonia(rs.getString("colonia"));
-                e.setCorreo(rs.getString("correo"));
+                e.setCorreo(rs.getString("correo_electronico"));
                 lista.add(e);
             }
         } catch (SQLException e) {
@@ -31,12 +32,17 @@ public class EmpresaDAO {
     }
 
     public boolean agregarEmpresa(Empresa emp) {
-        String sql = "INSERT INTO Empresa (nombre, calle, numeroExt, colonia, correo) VALUES (?, ?, ?, ?, ?)";
+        String sql = "INSERT INTO Empresa (nombre, calle, numeroExt, colonia, correo_electronico) VALUES (?, ?, ?, ?, ?)";
         try (Connection conn = ConexionDB.getConexion();
              PreparedStatement pstmt = conn.prepareStatement(sql)) {
             pstmt.setString(1, emp.getNombre());
             pstmt.setString(2, emp.getCalle());
-            pstmt.setString(3, emp.getNumeroExt());
+            // Convertir a entero si no es nulo
+            if (emp.getNumeroExt() != null && !emp.getNumeroExt().trim().isEmpty()) {
+                pstmt.setInt(3, Integer.parseInt(emp.getNumeroExt().trim()));
+            } else {
+                pstmt.setNull(3, Types.INTEGER);
+            }
             pstmt.setString(4, emp.getColonia());
             pstmt.setString(5, emp.getCorreo());
             pstmt.executeUpdate();

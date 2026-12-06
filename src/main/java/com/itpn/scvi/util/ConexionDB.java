@@ -11,9 +11,8 @@ public class ConexionDB {
             + "encrypt=true;"
             + "trustServerCertificate=true;";
 
-    // Usa tu usuario de SQL Server (por ejemplo 'sa' o el que uses para conectarte)
     private static final String USER = "sa";
-    private static final String PASSWORD = "Hola"; // <-- CAMBIA ESTO
+    private static final String PASSWORD = "Hola"; // <-- CAMBIA ESTO si es necesario
 
     private static Connection conexion = null;
 

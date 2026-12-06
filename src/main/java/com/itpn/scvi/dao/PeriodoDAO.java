@@ -10,16 +10,15 @@ import java.util.List;
 public class PeriodoDAO {
     public Periodo obtenerPeriodoActivo() {
         Periodo periodo = null;
-        // Busca un periodo donde hoy esté entre la fecha inicio y fin
-        String sql = "SELECT * FROM Periodo WHERE CAST(GETDATE() AS DATE) BETWEEN fechaInicio AND fechaFinalizacion";
+        String sql = "SELECT idPeriodo, fecha_inicio, fecha_finalizacion FROM Periodo WHERE CAST(GETDATE() AS DATE) BETWEEN fecha_inicio AND fecha_finalizacion";
         try (Connection conn = ConexionDB.getConexion();
              PreparedStatement pstmt = conn.prepareStatement(sql);
              ResultSet rs = pstmt.executeQuery()) {
             if (rs.next()) {
                 periodo = new Periodo();
                 periodo.setIdPeriodo(rs.getInt("idPeriodo"));
-                periodo.setFechaInicio(rs.getDate("fechaInicio"));
-                periodo.setFechaFinalizacion(rs.getDate("fechaFinalizacion"));
+                periodo.setFechaInicio(rs.getDate("fecha_inicio"));
+                periodo.setFechaFinalizacion(rs.getDate("fecha_finalizacion"));
             }
         } catch (SQLException e) {
             System.err.println("Error al buscar periodo activo: " + e.getMessage());
@@ -29,15 +28,15 @@ public class PeriodoDAO {
 
     public List<Periodo> obtenerTodosLosPeriodos() {
         List<Periodo> lista = new ArrayList<>();
-        String sql = "SELECT * FROM Periodo ORDER BY idPeriodo DESC";
+        String sql = "SELECT idPeriodo, fecha_inicio, fecha_finalizacion FROM Periodo ORDER BY idPeriodo DESC";
         try (Connection conn = ConexionDB.getConexion();
              PreparedStatement pstmt = conn.prepareStatement(sql);
              ResultSet rs = pstmt.executeQuery()) {
             while (rs.next()) {
                 Periodo p = new Periodo();
                 p.setIdPeriodo(rs.getInt("idPeriodo"));
-                p.setFechaInicio(rs.getDate("fechaInicio"));
-                p.setFechaFinalizacion(rs.getDate("fechaFinalizacion"));
+                p.setFechaInicio(rs.getDate("fecha_inicio"));
+                p.setFechaFinalizacion(rs.getDate("fecha_finalizacion"));
                 lista.add(p);
             }
         } catch (SQLException e) {
@@ -47,7 +46,7 @@ public class PeriodoDAO {
     }
 
     public boolean registrarPeriodo(Periodo p) {
-        String sql = "INSERT INTO Periodo (fechaInicio, fechaFinalizacion) VALUES (?, ?)";
+        String sql = "INSERT INTO Periodo (fecha_inicio, fecha_finalizacion) VALUES (?, ?)";
         try (Connection conn = ConexionDB.getConexion();
              PreparedStatement pstmt = conn.prepareStatement(sql)) {
             pstmt.setDate(1, p.getFechaInicio());

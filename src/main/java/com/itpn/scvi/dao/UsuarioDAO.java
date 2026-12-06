@@ -27,7 +27,7 @@ public class UsuarioDAO {
                     if ("Alumno".equals(rol)) {
                         Alumno a = new Alumno();
                         a.setIdUsuario(rs.getInt("idUsuario"));
-                        a.setIdAlumno(rs.getInt("idAlumno")); // <-- AHORA SÍ SE GUARDA
+                        a.setIdAlumno(rs.getInt("idAlumno"));
                         a.setNombres(rs.getString("nombres"));
                         a.setApellidoP(rs.getString("apellidoP"));
                         a.setApellidoM(rs.getString("apellidoM"));
@@ -40,7 +40,7 @@ public class UsuarioDAO {
                     } else if ("Docente".equals(rol)) {
                         Docente d = new Docente();
                         d.setIdUsuario(rs.getInt("idUsuario"));
-                        d.setIdDocente(rs.getInt("idDocente")); // <-- AHORA SÍ SE GUARDA
+                        d.setIdDocente(rs.getInt("idDocente"));
                         d.setNombres(rs.getString("nombres"));
                         d.setApellidoP(rs.getString("apellidoP"));
                         d.setApellidoM(rs.getString("apellidoM"));
@@ -50,7 +50,7 @@ public class UsuarioDAO {
                     } else if ("Coordinacion".equals(rol)) {
                         Coordinacion c = new Coordinacion();
                         c.setIdUsuario(rs.getInt("idUsuario"));
-                        c.setIdCoordinacion(rs.getInt("idCoordinacion")); // <-- AHORA SÍ SE GUARDA
+                        c.setIdCoordinacion(rs.getInt("idCoordinacion"));
                         c.setNombres(rs.getString("nombres"));
                         c.setApellidoP(rs.getString("apellidoP"));
                         c.setApellidoM(rs.getString("apellidoM"));

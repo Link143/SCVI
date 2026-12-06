@@ -1,9 +1,6 @@
 package com.itpn.scvi.dao;
 
-import com.itpn.scvi.modelo.Docente;
-import com.itpn.scvi.modelo.Empresa;
-import com.itpn.scvi.modelo.Materia;
-import com.itpn.scvi.modelo.Visita;
+import com.itpn.scvi.modelo.*;
 import com.itpn.scvi.util.ConexionDB;
 
 import java.sql.*;
@@ -12,7 +9,7 @@ import java.util.List;
 
 public class VisitaDAO {
 
-    // Método para registrar visita usando el SP
+    // Registrar visita usando el SP (sp_CrearVisita)
     public boolean registrarVisita(Visita v) {
         String sql = "{call sp_CrearVisita (?, ?, ?, ?, ?, ?, ?)}";
         try (Connection conn = ConexionDB.getConexion();
@@ -34,14 +31,14 @@ public class VisitaDAO {
         }
     }
 
-    // Obtener visitas para el docente
+    // Obtener visitas para el docente (usa docente_id, empresa_id, materia_id)
     public List<Object[]> obtenerVisitasPorDocente(int idDocente) {
         List<Object[]> lista = new ArrayList<>();
-        String sql = "SELECT v.idVisita, e.nombre as empresa, m.nombre as materia, v.fecha, v.estado " +
+        String sql = "SELECT v.idVisita, e.nombre AS empresa, m.nombreMateria AS materia, v.fecha, v.estado " +
                 "FROM Visita v " +
-                "INNER JOIN Empresa e ON v.idEmpresa = e.idEmpresa " +
-                "INNER JOIN Materia m ON v.idMateria = m.idMateria " +
-                "WHERE v.idDocente = ? ORDER BY v.fecha DESC";
+                "INNER JOIN Empresa e ON v.empresa_id = e.idEmpresa " +
+                "INNER JOIN Materia m ON v.materia_id = m.idMateria " +
+                "WHERE v.docente_id = ? ORDER BY v.fecha DESC";
         try (Connection conn = ConexionDB.getConexion();
              PreparedStatement pstmt = conn.prepareStatement(sql)) {
             pstmt.setInt(1, idDocente);
@@ -66,13 +63,13 @@ public class VisitaDAO {
     // Obtener todas las visitas (para Coordinación)
     public List<Object[]> obtenerTodasLasVisitas() {
         List<Object[]> lista = new ArrayList<>();
-        String sql = "SELECT v.idVisita, e.nombre as empresa, u.nombres + ' ' + u.apellidoP as docente, " +
-                "m.nombre as materia, v.fecha, v.estado " +
+        String sql = "SELECT v.idVisita, e.nombre AS empresa, u.nombres + ' ' + u.apellidoP AS docente, " +
+                "m.nombreMateria AS materia, v.fecha, v.estado " +
                 "FROM Visita v " +
-                "INNER JOIN Empresa e ON v.idEmpresa = e.idEmpresa " +
-                "INNER JOIN Materia m ON v.idMateria = m.idMateria " +
-                "INNER JOIN Docente d ON v.idDocente = d.idDocente " +
-                "INNER JOIN Usuario u ON d.idUsuario = u.idUsuario " +
+                "INNER JOIN Empresa e ON v.empresa_id = e.idEmpresa " +
+                "INNER JOIN Docente d ON v.docente_id = d.idDocente " +
+                "INNER JOIN Usuario u ON d.usuario_id = u.idUsuario " +
+                "INNER JOIN Materia m ON v.materia_id = m.idMateria " +
                 "ORDER BY v.fecha DESC";
         try (Connection conn = ConexionDB.getConexion();
              PreparedStatement pstmt = conn.prepareStatement(sql);
@@ -94,17 +91,17 @@ public class VisitaDAO {
         return lista;
     }
 
-    // Obtener todas las materias para el ComboBox
+    // Obtener materias para el ComboBox
     public List<Materia> obtenerMaterias() {
         List<Materia> lista = new ArrayList<>();
-        String sql = "SELECT idMateria, nombre FROM Materia ORDER BY nombre";
+        String sql = "SELECT idMateria, nombreMateria FROM Materia ORDER BY nombreMateria";
         try (Connection conn = ConexionDB.getConexion();
              PreparedStatement pstmt = conn.prepareStatement(sql);
              ResultSet rs = pstmt.executeQuery()) {
             while (rs.next()) {
                 Materia m = new Materia();
                 m.setIdMateria(rs.getInt("idMateria"));
-                m.setNombre(rs.getString("nombre"));
+                m.setNombre(rs.getString("nombreMateria")); // Mapeamos a 'nombre' para el modelo
                 lista.add(m);
             }
         } catch (SQLException e) {
@@ -113,46 +110,10 @@ public class VisitaDAO {
         return lista;
     }
 
-    public boolean guardarTransporte(int idVisita, Date fecha, Time hora, String lugar, int cant, int idDocente) {
-        return true;
-    }
-
-    // Consulta real de los alumnos que asistieron a la visita (asistio = 1)
-    public List<Object[]> obtenerAlumnosRegistrados(int idVisita) {
-        List<Object[]> lista = new ArrayList<>();
-        String sql = "SELECT a.idAlumno, u.nombres + ' ' + u.apellidoP AS alumno, a.nss, av.asistio " +
-                "FROM Alumno_Visita av " +
-                "INNER JOIN Alumno a ON av.idAlumno = a.idAlumno " +
-                "INNER JOIN Usuario u ON a.idUsuario = u.idUsuario " +
-                "WHERE av.idVisita = ? AND av.asistio = 1 " +
-                "ORDER BY u.apellidoP, u.nombres";
-        try (Connection conn = ConexionDB.getConexion();
-             PreparedStatement pstmt = conn.prepareStatement(sql)) {
-            pstmt.setInt(1, idVisita);
-            try (ResultSet rs = pstmt.executeQuery()) {
-                while (rs.next()) {
-                    lista.add(new Object[]{
-                            rs.getInt("idAlumno"),
-                            rs.getString("alumno"),
-                            rs.getString("nss"),
-                            rs.getBoolean("asistio")
-                    });
-                }
-            }
-        } catch (SQLException e) {
-            System.err.println("Error al obtener alumnos asistentes: " + e.getMessage());
-        }
-        return lista;
-    }
-
-    public boolean habilitarReporteVisita(int idVisita, int idDocente, String asistentes, String desc) {
-        return true;
-    }
-
-    // Método para guardar el transporte (V2.0)
+    // Guardar transporte (usando idTransporte en Visita)
     public boolean guardarTransporte(int idVisita, String nombreChofer, int capacidad) {
-        String sqlInsert = "INSERT INTO Transporte (nombreChofer, capacidad, idCoordinacion) VALUES (?, ?, 1)";
-        String sqlUpdate = "UPDATE Visita SET idTransporte = ? WHERE idVisita = ?";
+        String sqlInsert = "INSERT INTO Transporte (nombre_chofer, capacidad, coordinacion_id) VALUES (?, ?, 1)";
+        String sqlUpdate = "UPDATE Visita SET transporte_id = ? WHERE idVisita = ?";
 
         Connection conn = null;
         try {
@@ -164,7 +125,6 @@ public class VisitaDAO {
                 pstmtInsert.setString(1, nombreChofer);
                 pstmtInsert.setInt(2, capacidad);
                 pstmtInsert.executeUpdate();
-
                 try (ResultSet rs = pstmtInsert.getGeneratedKeys()) {
                     if (rs.next()) idTransporteGenerado = rs.getInt(1);
                 }
@@ -189,14 +149,14 @@ public class VisitaDAO {
         }
     }
 
-    // Obtener los alumnos inscritos en la visita para el pase de lista
+    // Obtener alumnos inscritos para el pase de lista (usa alumno_id, visita_id)
     public List<Object[]> obtenerAlumnosInscritos(int idVisita) {
         List<Object[]> lista = new ArrayList<>();
         String sql = "SELECT a.idAlumno, u.nombres + ' ' + u.apellidoP AS alumno, av.asistio " +
                 "FROM Alumno_Visita av " +
-                "INNER JOIN Alumno a ON av.idAlumno = a.idAlumno " +
-                "INNER JOIN Usuario u ON a.idUsuario = u.idUsuario " +
-                "WHERE av.idVisita = ?";
+                "INNER JOIN Alumno a ON av.alumno_id = a.idAlumno " +
+                "INNER JOIN Usuario u ON a.usuario_id = u.idUsuario " +
+                "WHERE av.visita_id = ?";
         try (Connection conn = ConexionDB.getConexion();
              PreparedStatement pstmt = conn.prepareStatement(sql)) {
             pstmt.setInt(1, idVisita);
@@ -215,9 +175,9 @@ public class VisitaDAO {
         return lista;
     }
 
-    // Actualizar la asistencia de un alumno (Pase de lista)
+    // Actualizar asistencia (usa visita_id, alumno_id)
     public boolean actualizarAsistencia(int idVisita, int idAlumno, boolean asistio) {
-        String sql = "UPDATE Alumno_Visita SET asistio = ? WHERE idVisita = ? AND idAlumno = ?";
+        String sql = "UPDATE Alumno_Visita SET asistio = ? WHERE visita_id = ? AND alumno_id = ?";
         try (Connection conn = ConexionDB.getConexion();
              PreparedStatement pstmt = conn.prepareStatement(sql)) {
             pstmt.setBoolean(1, asistio);
@@ -231,9 +191,9 @@ public class VisitaDAO {
         }
     }
 
-    // Evaluar Visita (Coordinador) - Actualiza el estado y guarda cartas
+    // Evaluar Visita (Coordinador) - Usa coordinacion_id
     public boolean evaluarVisita(int idVisita, String nuevoEstado, int idCoordinacion, String rutaPres, String rutaAgra) {
-        String sql = "UPDATE Visita SET estado = ?, idCoordinacion = ?, RutaCartaPresentacion = ?, RutaCartaAgradecimiento = ? WHERE idVisita = ?";
+        String sql = "UPDATE Visita SET estado = ?, coordinacion_id = ?, RutaCartaPresentacion = ?, RutaCartaAgradecimiento = ? WHERE idVisita = ?";
         try (Connection conn = ConexionDB.getConexion();
              PreparedStatement pstmt = conn.prepareStatement(sql)) {
             pstmt.setString(1, nuevoEstado);
@@ -249,9 +209,9 @@ public class VisitaDAO {
         }
     }
 
-    // Concluir Visita (Coordinador)
+    // Concluir Visita (Coordinador) - Usa coordinacion_id
     public boolean concluirVisita(int idVisita, int idCoordinacion) {
-        String sql = "UPDATE Visita SET estado = 'Concluida', idCoordinacion = ? WHERE idVisita = ?";
+        String sql = "UPDATE Visita SET estado = 'Concluida', coordinacion_id = ? WHERE idVisita = ?";
         try (Connection conn = ConexionDB.getConexion();
              PreparedStatement pstmt = conn.prepareStatement(sql)) {
             pstmt.setInt(1, idCoordinacion);
@@ -264,7 +224,7 @@ public class VisitaDAO {
         }
     }
 
-    // Registrar NSS del Alumno (V2.0)
+    // Registrar NSS del Alumno (usando idAlumno)
     public boolean registrarNssAlumno(int idAlumno, String nss) {
         String sql = "UPDATE Alumno SET nss = ? WHERE idAlumno = ?";
         try (Connection conn = ConexionDB.getConexion();
@@ -279,9 +239,9 @@ public class VisitaDAO {
         }
     }
 
-    // Guardar Reporte del Alumno (V2.0)
+    // Guardar Reporte del Alumno (usa visita_id, alumno_id)
     public boolean guardarReporteAlumno(int idVisita, int idAlumno, String incidentes, String aprendizajes) {
-        String sql = "UPDATE Alumno_Visita SET reporte_incidentes = ?, reporte_aprendizajes = ? WHERE idVisita = ? AND idAlumno = ?";
+        String sql = "UPDATE Alumno_Visita SET reporte_incidentes = ?, reporte_aprendizajes = ? WHERE visita_id = ? AND alumno_id = ?";
         try (Connection conn = ConexionDB.getConexion();
              PreparedStatement pstmt = conn.prepareStatement(sql)) {
             pstmt.setString(1, incidentes);
@@ -296,14 +256,14 @@ public class VisitaDAO {
         }
     }
 
-    // Obtener historial de reportes del Alumno
+    // Obtener historial de reportes del Alumno (usa visita_id, alumno_id, empresa_id)
     public List<Object[]> obtenerHistorialReportesAlumno(int idAlumno) {
         List<Object[]> lista = new ArrayList<>();
-        String sql = "SELECT v.idVisita, e.nombre as empresa, v.fecha " +
+        String sql = "SELECT v.idVisita, e.nombre AS empresa, v.fecha " +
                 "FROM Alumno_Visita av " +
-                "INNER JOIN Visita v ON av.idVisita = v.idVisita " +
-                "INNER JOIN Empresa e ON v.idEmpresa = e.idEmpresa " +
-                "WHERE av.idAlumno = ? AND av.reporte_incidentes IS NOT NULL";
+                "INNER JOIN Visita v ON av.visita_id = v.idVisita " +
+                "INNER JOIN Empresa e ON v.empresa_id = e.idEmpresa " +
+                "WHERE av.alumno_id = ? AND av.reporte_incidentes IS NOT NULL";
         try (Connection conn = ConexionDB.getConexion();
              PreparedStatement pstmt = conn.prepareStatement(sql)) {
             pstmt.setInt(1, idAlumno);
@@ -322,6 +282,7 @@ public class VisitaDAO {
         return lista;
     }
 
+    // Actualizar rutas de PDF
     public boolean actualizarRutaCartaPresentacion(int idVisita, String ruta) {
         String sql = "UPDATE Visita SET RutaCartaPresentacion = ? WHERE idVisita = ?";
         try (Connection conn = ConexionDB.getConexion();
@@ -350,16 +311,17 @@ public class VisitaDAO {
         }
     }
 
+    // Generar Carta Presentación (usa los nombres de columnas correctos)
     public String generarYGuardarCartaPresentacion(int idVisita) {
         String sql = "SELECT v.idVisita, v.fecha, v.hora, v.proposito, " +
-                "e.nombre, e.calle, e.numeroExt, e.colonia, e.correo, " +
+                "e.nombre, e.calle, e.numeroExt, e.colonia, e.correo_electronico, " +
                 "u.nombres, u.apellidoP, d.academia, " +
-                "m.nombre AS materia " +
+                "m.nombreMateria AS materia " +
                 "FROM Visita v " +
-                "INNER JOIN Empresa e ON v.idEmpresa = e.idEmpresa " +
-                "INNER JOIN Docente d ON v.idDocente = d.idDocente " +
-                "INNER JOIN Usuario u ON d.idUsuario = u.idUsuario " +
-                "INNER JOIN Materia m ON v.idMateria = m.idMateria " +
+                "INNER JOIN Empresa e ON v.empresa_id = e.idEmpresa " +
+                "INNER JOIN Docente d ON v.docente_id = d.idDocente " +
+                "INNER JOIN Usuario u ON d.usuario_id = u.idUsuario " +
+                "INNER JOIN Materia m ON v.materia_id = m.idMateria " +
                 "WHERE v.idVisita = ?";
         try (Connection conn = ConexionDB.getConexion();
              PreparedStatement pstmt = conn.prepareStatement(sql)) {
@@ -377,7 +339,7 @@ public class VisitaDAO {
                     e.setCalle(rs.getString("calle"));
                     e.setNumeroExt(rs.getString("numeroExt"));
                     e.setColonia(rs.getString("colonia"));
-                    e.setCorreo(rs.getString("correo"));
+                    e.setCorreo(rs.getString("correo_electronico"));
 
                     Docente d = new Docente();
                     d.setNombres(rs.getString("nombres"));
@@ -396,16 +358,17 @@ public class VisitaDAO {
         return null;
     }
 
+    // Generar Carta Agradecimiento
     public String generarYGuardarCartaAgradecimiento(int idVisita) {
         String sql = "SELECT v.idVisita, v.fecha, v.hora, " +
-                "e.nombre, e.correo, " +
+                "e.nombre, e.correo_electronico, " +
                 "u.nombres, u.apellidoP, " +
-                "m.nombre AS materia " +
+                "m.nombreMateria AS materia " +
                 "FROM Visita v " +
-                "INNER JOIN Empresa e ON v.idEmpresa = e.idEmpresa " +
-                "INNER JOIN Docente d ON v.idDocente = d.idDocente " +
-                "INNER JOIN Usuario u ON d.idUsuario = u.idUsuario " +
-                "INNER JOIN Materia m ON v.idMateria = m.idMateria " +
+                "INNER JOIN Empresa e ON v.empresa_id = e.idEmpresa " +
+                "INNER JOIN Docente d ON v.docente_id = d.idDocente " +
+                "INNER JOIN Usuario u ON d.usuario_id = u.idUsuario " +
+                "INNER JOIN Materia m ON v.materia_id = m.idMateria " +
                 "WHERE v.idVisita = ?";
         try (Connection conn = ConexionDB.getConexion();
              PreparedStatement pstmt = conn.prepareStatement(sql)) {
@@ -419,7 +382,7 @@ public class VisitaDAO {
 
                     Empresa e = new Empresa();
                     e.setNombre(rs.getString("nombre"));
-                    e.setCorreo(rs.getString("correo"));
+                    e.setCorreo(rs.getString("correo_electronico"));
 
                     Docente d = new Docente();
                     d.setNombres(rs.getString("nombres"));
@@ -439,10 +402,37 @@ public class VisitaDAO {
         return null;
     }
 
-    // Asignar transporte desde Coordinación
+    // Obtener alumnos que asistieron (usando alumno_id, visita_id)
+    public List<Object[]> obtenerAlumnosRegistrados(int idVisita) {
+        List<Object[]> lista = new ArrayList<>();
+        String sql = "SELECT a.idAlumno, u.nombres + ' ' + u.apellidoP AS alumno, a.nss " +
+                "FROM Alumno_Visita av " +
+                "INNER JOIN Alumno a ON av.alumno_id = a.idAlumno " +
+                "INNER JOIN Usuario u ON a.usuario_id = u.idUsuario " +
+                "WHERE av.visita_id = ? AND av.asistio = 1 " +
+                "ORDER BY u.apellidoP, u.nombres";
+        try (Connection conn = ConexionDB.getConexion();
+             PreparedStatement pstmt = conn.prepareStatement(sql)) {
+            pstmt.setInt(1, idVisita);
+            try (ResultSet rs = pstmt.executeQuery()) {
+                while (rs.next()) {
+                    lista.add(new Object[]{
+                            rs.getInt("idAlumno"),
+                            rs.getString("alumno"),
+                            rs.getString("nss")
+                    });
+                }
+            }
+        } catch (SQLException e) {
+            System.err.println("Error al obtener alumnos asistentes: " + e.getMessage());
+        }
+        return lista;
+    }
+
+    // Asignar transporte y evaluar (usa transporte_id, coordinacion_id)
     public boolean asignarTransporteYEvaluar(int idVisita, String nuevoEstado, int idCoordinacion, String nombreChofer, int capacidad) {
-        String sqlInsert = "INSERT INTO Transporte (nombreChofer, capacidad, idCoordinacion) VALUES (?, ?, ?)";
-        String sqlUpdate = "UPDATE Visita SET estado = ?, idCoordinacion = ?, idTransporte = ? WHERE idVisita = ?";
+        String sqlInsert = "INSERT INTO Transporte (nombre_chofer, capacidad, coordinacion_id) VALUES (?, ?, ?)";
+        String sqlUpdate = "UPDATE Visita SET estado = ?, coordinacion_id = ?, transporte_id = ? WHERE idVisita = ?";
 
         Connection conn = null;
         try {
@@ -486,9 +476,9 @@ public class VisitaDAO {
         }
     }
 
-    // Inscribir Alumno en la Visita (INSERT en Alumno_Visita)
+    // Registrar alumno en visita (usa alumno_id, visita_id)
     public boolean registrarAlumnoVisita(int idAlumno, int idVisita, String nss) {
-        String sqlInsert = "INSERT INTO Alumno_Visita (idAlumno, idVisita, asistio) VALUES (?, ?, 0)";
+        String sqlInsert = "INSERT INTO Alumno_Visita (alumno_id, visita_id, asistio) VALUES (?, ?, 0)";
         String sqlUpdateNss = "UPDATE Alumno SET nss = ? WHERE idAlumno = ?";
 
         try (Connection conn = ConexionDB.getConexion()) {
@@ -509,9 +499,9 @@ public class VisitaDAO {
         }
     }
 
-    // Activar formulario (marca la columna como 1)
+    // Activar formulario
     public boolean activarFormularioVisita(int idVisita, int idDocente) {
-        String sql = "UPDATE Visita SET formulario_activo = 1 WHERE idVisita = ? AND idDocente = ?";
+        String sql = "UPDATE Visita SET formulario_activo = 1 WHERE idVisita = ? AND docente_id = ?";
         try (Connection conn = ConexionDB.getConexion();
              PreparedStatement pstmt = conn.prepareStatement(sql)) {
             pstmt.setInt(1, idVisita);
@@ -523,14 +513,14 @@ public class VisitaDAO {
         }
     }
 
-    // Obtener estado de los pasos (Formulario, Asistencia/Reporte, Evidencias)
+    // Obtener estado de pasos
     public boolean[] obtenerEstadoPasos(int idVisita) {
         boolean tieneFormulario = false;
         boolean tieneReporte = false;
         boolean tieneEvidencias = false;
 
         String sql = "SELECT v.formulario_activo, v.RutaReporteGeneral, " +
-                "(SELECT COUNT(*) FROM Alumno_Visita WHERE idVisita = v.idVisita AND asistio = 1) as alumnos_asistieron " +
+                "(SELECT COUNT(*) FROM Alumno_Visita WHERE visita_id = v.idVisita AND asistio = 1) as alumnos_asistieron " +
                 "FROM Visita v WHERE v.idVisita = ?";
         try (Connection conn = ConexionDB.getConexion();
              PreparedStatement pstmt = conn.prepareStatement(sql)) {
@@ -548,16 +538,16 @@ public class VisitaDAO {
         return new boolean[]{tieneFormulario, tieneReporte, tieneEvidencias};
     }
 
-    // Obtener visitas para el Alumno (Ahora revisa que el formulario esté activo)
+    // Obtener visitas para el Alumno
     public List<Object[]> obtenerVisitasAlumno(int idAlumno) {
         List<Object[]> lista = new ArrayList<>();
-        String sql = "SELECT v.idVisita, e.nombre as empresa, m.nombre as materia, v.fecha, " +
-                "CASE WHEN av.idVisita IS NOT NULL THEN 1 ELSE 0 END as inscrito, " +
+        String sql = "SELECT v.idVisita, e.nombre AS empresa, m.nombreMateria AS materia, v.fecha, " +
+                "CASE WHEN av.visita_id IS NOT NULL THEN 1 ELSE 0 END as inscrito, " +
                 "av.asistio, av.reporte_incidentes, a.nss " +
                 "FROM Visita v " +
-                "INNER JOIN Empresa e ON v.idEmpresa = e.idEmpresa " +
-                "INNER JOIN Materia m ON v.idMateria = m.idMateria " +
-                "LEFT JOIN Alumno_Visita av ON av.idVisita = v.idVisita AND av.idAlumno = ? " +
+                "INNER JOIN Empresa e ON v.empresa_id = e.idEmpresa " +
+                "INNER JOIN Materia m ON v.materia_id = m.idMateria " +
+                "LEFT JOIN Alumno_Visita av ON av.visita_id = v.idVisita AND av.alumno_id = ? " +
                 "INNER JOIN Alumno a ON a.idAlumno = ? " +
                 "WHERE v.estado = 'Aceptada' AND v.formulario_activo = 1";
         try (Connection conn = ConexionDB.getConexion();
@@ -582,15 +572,15 @@ public class VisitaDAO {
         return lista;
     }
 
-    // Obtener visitas concluidas con sus rutas de PDF
+    // Obtener visitas concluidas para reportes
     public List<Object[]> obtenerVisitasParaReportes() {
         List<Object[]> lista = new ArrayList<>();
-        String sql = "SELECT v.idVisita, e.nombre as empresa, u.nombres + ' ' + u.apellidoP as docente, " +
+        String sql = "SELECT v.idVisita, e.nombre AS empresa, u.nombres + ' ' + u.apellidoP AS docente, " +
                 "v.fecha, v.RutaCartaPresentacion, v.RutaCartaAgradecimiento, v.RutaReporteGeneral, v.RutaAcuseFirmado " +
                 "FROM Visita v " +
-                "INNER JOIN Empresa e ON v.idEmpresa = e.idEmpresa " +
-                "INNER JOIN Docente d ON v.idDocente = d.idDocente " +
-                "INNER JOIN Usuario u ON d.idUsuario = u.idUsuario " +
+                "INNER JOIN Empresa e ON v.empresa_id = e.idEmpresa " +
+                "INNER JOIN Docente d ON v.docente_id = d.idDocente " +
+                "INNER JOIN Usuario u ON d.usuario_id = u.idUsuario " +
                 "WHERE v.estado = 'Concluida' " +
                 "ORDER BY v.fecha DESC";
         try (Connection conn = ConexionDB.getConexion();
@@ -612,17 +602,17 @@ public class VisitaDAO {
         return lista;
     }
 
-    // Generar Reporte General (Docente) con datos de transporte y alumnos asistentes
+    // Generar Reporte General (Docente)
     public String generarYGuardarReporteGeneral(int idVisita) {
         String sql = "SELECT v.idVisita, v.fecha, v.hora, v.proposito, " +
-                "e.nombre, u.nombres, u.apellidoP, m.nombre AS materia, " +
-                "t.nombreChofer, t.capacidad " +
+                "e.nombre, u.nombres, u.apellidoP, m.nombreMateria AS materia, " +
+                "t.nombre_chofer, t.capacidad " +
                 "FROM Visita v " +
-                "INNER JOIN Empresa e ON v.idEmpresa = e.idEmpresa " +
-                "INNER JOIN Docente d ON v.idDocente = d.idDocente " +
-                "INNER JOIN Usuario u ON d.idUsuario = u.idUsuario " +
-                "INNER JOIN Materia m ON v.idMateria = m.idMateria " +
-                "LEFT JOIN Transporte t ON v.idTransporte = t.idTransporte " +
+                "INNER JOIN Empresa e ON v.empresa_id = e.idEmpresa " +
+                "INNER JOIN Docente d ON v.docente_id = d.idDocente " +
+                "INNER JOIN Usuario u ON d.usuario_id = u.idUsuario " +
+                "INNER JOIN Materia m ON v.materia_id = m.idMateria " +
+                "LEFT JOIN Transporte t ON v.transporte_id = t.idTransporte " +
                 "WHERE v.idVisita = ?";
         try (Connection conn = ConexionDB.getConexion();
              PreparedStatement pstmt = conn.prepareStatement(sql)) {
@@ -645,7 +635,7 @@ public class VisitaDAO {
                     Materia m = new Materia();
                     m.setNombre(rs.getString("materia"));
 
-                    String chofer = rs.getString("nombreChofer");
+                    String chofer = rs.getString("nombre_chofer");
                     int capacidad = rs.getInt("capacidad");
                     String infoTransporte = (chofer != null && !chofer.trim().isEmpty())
                             ? chofer + (capacidad > 0 ? " (Cap. " + capacidad + ")" : "")
