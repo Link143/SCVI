@@ -9,12 +9,10 @@ import java.util.List;
 
 public class VisitaDAO {
 
-    // Registrar visita usando el SP (sp_CrearVisita)
     public boolean registrarVisita(Visita v) {
         String sql = "{call sp_CrearVisita (?, ?, ?, ?, ?, ?, ?)}";
         try (Connection conn = ConexionDB.getConexion();
              CallableStatement cstmt = conn.prepareCall(sql)) {
-
             cstmt.setDate(1, v.getFecha());
             cstmt.setTime(2, v.getHora());
             cstmt.setString(3, v.getProposito());
@@ -22,7 +20,6 @@ public class VisitaDAO {
             cstmt.setInt(5, v.getIdEmpresa());
             cstmt.setInt(6, v.getIdMateria());
             cstmt.setInt(7, v.getIdPeriodo());
-
             cstmt.execute();
             return true;
         } catch (SQLException e) {
@@ -31,7 +28,6 @@ public class VisitaDAO {
         }
     }
 
-    // Obtener visitas para el docente (usa docente_id, empresa_id, materia_id)
     public List<Object[]> obtenerVisitasPorDocente(int idDocente) {
         List<Object[]> lista = new ArrayList<>();
         String sql = "SELECT v.idVisita, e.nombre AS empresa, m.nombreMateria AS materia, v.fecha, v.estado " +
@@ -45,53 +41,52 @@ public class VisitaDAO {
             try (ResultSet rs = pstmt.executeQuery()) {
                 while (rs.next()) {
                     lista.add(new Object[]{
-                            "V-" + rs.getInt("idVisita"),
-                            rs.getString("empresa"),
-                            rs.getString("materia"),
-                            rs.getDate("fecha").toString(),
-                            rs.getString("estado"),
-                            rs.getString("estado")
+                            "V-" + rs.getInt("idVisita"), rs.getString("empresa"),
+                            rs.getString("materia"), rs.getDate("fecha").toString(),
+                            rs.getString("estado"), rs.getString("estado")
                     });
                 }
             }
-        } catch (SQLException e) {
-            System.err.println("Error al obtener visitas: " + e.getMessage());
-        }
+        } catch (SQLException e) { System.err.println("Error al obtener visitas: " + e.getMessage()); }
         return lista;
     }
 
-    // Obtener todas las visitas (para Coordinación)
+    // ACTUALIZADO: Usando sp_ListarVisitas del equipo
     public List<Object[]> obtenerTodasLasVisitas() {
         List<Object[]> lista = new ArrayList<>();
-        String sql = "SELECT v.idVisita, e.nombre AS empresa, u.nombres + ' ' + u.apellidoP AS docente, " +
-                "m.nombreMateria AS materia, v.fecha, v.estado " +
-                "FROM Visita v " +
-                "INNER JOIN Empresa e ON v.empresa_id = e.idEmpresa " +
-                "INNER JOIN Docente d ON v.docente_id = d.idDocente " +
-                "INNER JOIN Usuario u ON d.usuario_id = u.idUsuario " +
-                "INNER JOIN Materia m ON v.materia_id = m.idMateria " +
-                "ORDER BY v.fecha DESC";
+        String sql = "{call sp_ListarVisitas}";
         try (Connection conn = ConexionDB.getConexion();
-             PreparedStatement pstmt = conn.prepareStatement(sql);
-             ResultSet rs = pstmt.executeQuery()) {
+             CallableStatement cstmt = conn.prepareCall(sql);
+             ResultSet rs = cstmt.executeQuery()) {
             while (rs.next()) {
                 lista.add(new Object[]{
                         "V-" + rs.getInt("idVisita"),
-                        rs.getString("empresa"),
-                        rs.getString("docente"),
-                        rs.getString("materia"),
+                        rs.getString("Empresa"),
+                        rs.getString("Docente"),
+                        rs.getString("Materia"),
                         rs.getDate("fecha").toString(),
                         rs.getString("estado"),
                         rs.getString("estado")
                 });
             }
-        } catch (SQLException e) {
-            System.err.println("Error al obtener todas las visitas: " + e.getMessage());
-        }
+        } catch (SQLException e) { System.err.println("Error al obtener todas las visitas (SP): " + e.getMessage()); }
         return lista;
     }
 
-    // Obtener materias para el ComboBox
+    // NUEVO MÉTODO: Implementando sp_ContarVisitas
+    public int contarVisitasPorEstado(String estado) {
+        int total = 0;
+        String sql = "{call sp_ContarVisitas (?, ?)}";
+        try (Connection conn = ConexionDB.getConexion();
+             CallableStatement cstmt = conn.prepareCall(sql)) {
+            cstmt.setString(1, estado);
+            cstmt.registerOutParameter(2, Types.INTEGER);
+            cstmt.execute();
+            total = cstmt.getInt(2);
+        } catch (SQLException e) { System.err.println("Error al contar visitas (SP): " + e.getMessage()); }
+        return total;
+    }
+
     public List<Materia> obtenerMaterias() {
         List<Materia> lista = new ArrayList<>();
         String sql = "SELECT idMateria, nombreMateria FROM Materia ORDER BY nombreMateria";
@@ -101,35 +96,27 @@ public class VisitaDAO {
             while (rs.next()) {
                 Materia m = new Materia();
                 m.setIdMateria(rs.getInt("idMateria"));
-                m.setNombre(rs.getString("nombreMateria")); // Mapeamos a 'nombre' para el modelo
+                m.setNombre(rs.getString("nombreMateria"));
                 lista.add(m);
             }
-        } catch (SQLException e) {
-            System.err.println("Error al obtener materias: " + e.getMessage());
-        }
+        } catch (SQLException e) { System.err.println("Error al obtener materias: " + e.getMessage()); }
         return lista;
     }
 
-    // Guardar transporte (usando idTransporte en Visita)
     public boolean guardarTransporte(int idVisita, String nombreChofer, int capacidad) {
         String sqlInsert = "INSERT INTO Transporte (nombre_chofer, capacidad, coordinacion_id) VALUES (?, ?, 1)";
         String sqlUpdate = "UPDATE Visita SET transporte_id = ? WHERE idVisita = ?";
-
         Connection conn = null;
         try {
             conn = ConexionDB.getConexion();
             conn.setAutoCommit(false);
-
             int idTransporteGenerado = -1;
             try (PreparedStatement pstmtInsert = conn.prepareStatement(sqlInsert, Statement.RETURN_GENERATED_KEYS)) {
                 pstmtInsert.setString(1, nombreChofer);
                 pstmtInsert.setInt(2, capacidad);
                 pstmtInsert.executeUpdate();
-                try (ResultSet rs = pstmtInsert.getGeneratedKeys()) {
-                    if (rs.next()) idTransporteGenerado = rs.getInt(1);
-                }
+                try (ResultSet rs = pstmtInsert.getGeneratedKeys()) { if (rs.next()) idTransporteGenerado = rs.getInt(1); }
             }
-
             if (idTransporteGenerado != -1) {
                 try (PreparedStatement pstmtUpdate = conn.prepareStatement(sqlUpdate)) {
                     pstmtUpdate.setInt(1, idTransporteGenerado);
@@ -137,7 +124,6 @@ public class VisitaDAO {
                     pstmtUpdate.executeUpdate();
                 }
             }
-
             conn.commit();
             return true;
         } catch (SQLException e) {
@@ -149,522 +135,260 @@ public class VisitaDAO {
         }
     }
 
-    // Obtener alumnos inscritos para el pase de lista (usa alumno_id, visita_id)
     public List<Object[]> obtenerAlumnosInscritos(int idVisita) {
         List<Object[]> lista = new ArrayList<>();
         String sql = "SELECT a.idAlumno, u.nombres + ' ' + u.apellidoP AS alumno, av.asistio " +
-                "FROM Alumno_Visita av " +
-                "INNER JOIN Alumno a ON av.alumno_id = a.idAlumno " +
-                "INNER JOIN Usuario u ON a.usuario_id = u.idUsuario " +
-                "WHERE av.visita_id = ?";
-        try (Connection conn = ConexionDB.getConexion();
-             PreparedStatement pstmt = conn.prepareStatement(sql)) {
+                "FROM Alumno_Visita av INNER JOIN Alumno a ON av.alumno_id = a.idAlumno " +
+                "INNER JOIN Usuario u ON a.usuario_id = u.idUsuario WHERE av.visita_id = ?";
+        try (Connection conn = ConexionDB.getConexion(); PreparedStatement pstmt = conn.prepareStatement(sql)) {
             pstmt.setInt(1, idVisita);
             try (ResultSet rs = pstmt.executeQuery()) {
                 while (rs.next()) {
-                    lista.add(new Object[]{
-                            rs.getInt("idAlumno"),
-                            rs.getString("alumno"),
-                            rs.getBoolean("asistio")
-                    });
+                    lista.add(new Object[]{ rs.getInt("idAlumno"), rs.getString("alumno"), rs.getBoolean("asistio") });
                 }
             }
-        } catch (SQLException e) {
-            System.err.println("Error al obtener alumnos inscritos: " + e.getMessage());
-        }
+        } catch (SQLException e) { System.err.println("Error al obtener alumnos inscritos: " + e.getMessage()); }
         return lista;
     }
 
-    // Actualizar asistencia (usa visita_id, alumno_id)
     public boolean actualizarAsistencia(int idVisita, int idAlumno, boolean asistio) {
         String sql = "UPDATE Alumno_Visita SET asistio = ? WHERE visita_id = ? AND alumno_id = ?";
-        try (Connection conn = ConexionDB.getConexion();
-             PreparedStatement pstmt = conn.prepareStatement(sql)) {
-            pstmt.setBoolean(1, asistio);
-            pstmt.setInt(2, idVisita);
-            pstmt.setInt(3, idAlumno);
-            pstmt.executeUpdate();
-            return true;
-        } catch (SQLException e) {
-            System.err.println("Error al actualizar asistencia: " + e.getMessage());
-            return false;
-        }
+        try (Connection conn = ConexionDB.getConexion(); PreparedStatement pstmt = conn.prepareStatement(sql)) {
+            pstmt.setBoolean(1, asistio); pstmt.setInt(2, idVisita); pstmt.setInt(3, idAlumno);
+            pstmt.executeUpdate(); return true;
+        } catch (SQLException e) { return false; }
     }
 
-    // Evaluar Visita (Coordinador) - Usa coordinacion_id
     public boolean evaluarVisita(int idVisita, String nuevoEstado, int idCoordinacion, String rutaPres, String rutaAgra) {
         String sql = "UPDATE Visita SET estado = ?, coordinacion_id = ?, RutaCartaPresentacion = ?, RutaCartaAgradecimiento = ? WHERE idVisita = ?";
-        try (Connection conn = ConexionDB.getConexion();
-             PreparedStatement pstmt = conn.prepareStatement(sql)) {
-            pstmt.setString(1, nuevoEstado);
-            pstmt.setInt(2, idCoordinacion);
-            pstmt.setString(3, rutaPres);
-            pstmt.setString(4, rutaAgra);
-            pstmt.setInt(5, idVisita);
-            pstmt.executeUpdate();
-            return true;
-        } catch (SQLException e) {
-            System.err.println("Error al evaluar visita: " + e.getMessage());
-            return false;
-        }
+        try (Connection conn = ConexionDB.getConexion(); PreparedStatement pstmt = conn.prepareStatement(sql)) {
+            pstmt.setString(1, nuevoEstado); pstmt.setInt(2, idCoordinacion);
+            pstmt.setString(3, rutaPres); pstmt.setString(4, rutaAgra); pstmt.setInt(5, idVisita);
+            pstmt.executeUpdate(); return true;
+        } catch (SQLException e) { return false; }
     }
 
-    // Concluir Visita (Coordinador) - Usa coordinacion_id
     public boolean concluirVisita(int idVisita, int idCoordinacion) {
         String sql = "UPDATE Visita SET estado = 'Concluida', coordinacion_id = ? WHERE idVisita = ?";
-        try (Connection conn = ConexionDB.getConexion();
-             PreparedStatement pstmt = conn.prepareStatement(sql)) {
-            pstmt.setInt(1, idCoordinacion);
-            pstmt.setInt(2, idVisita);
-            pstmt.executeUpdate();
-            return true;
-        } catch (SQLException e) {
-            System.err.println("Error al concluir visita: " + e.getMessage());
-            return false;
-        }
+        try (Connection conn = ConexionDB.getConexion(); PreparedStatement pstmt = conn.prepareStatement(sql)) {
+            pstmt.setInt(1, idCoordinacion); pstmt.setInt(2, idVisita);
+            pstmt.executeUpdate(); return true;
+        } catch (SQLException e) { return false; }
     }
 
-    // Registrar NSS del Alumno (usando idAlumno)
     public boolean registrarNssAlumno(int idAlumno, String nss) {
         String sql = "UPDATE Alumno SET nss = ? WHERE idAlumno = ?";
-        try (Connection conn = ConexionDB.getConexion();
-             PreparedStatement pstmt = conn.prepareStatement(sql)) {
-            pstmt.setString(1, nss);
-            pstmt.setInt(2, idAlumno);
-            pstmt.executeUpdate();
-            return true;
-        } catch (SQLException e) {
-            System.err.println("Error al registrar NSS: " + e.getMessage());
-            return false;
-        }
+        try (Connection conn = ConexionDB.getConexion(); PreparedStatement pstmt = conn.prepareStatement(sql)) {
+            pstmt.setString(1, nss); pstmt.setInt(2, idAlumno);
+            pstmt.executeUpdate(); return true;
+        } catch (SQLException e) { return false; }
     }
 
-    // Guardar Reporte del Alumno (usa visita_id, alumno_id)
     public boolean guardarReporteAlumno(int idVisita, int idAlumno, String incidentes, String aprendizajes) {
         String sql = "UPDATE Alumno_Visita SET reporte_incidentes = ?, reporte_aprendizajes = ? WHERE visita_id = ? AND alumno_id = ?";
-        try (Connection conn = ConexionDB.getConexion();
-             PreparedStatement pstmt = conn.prepareStatement(sql)) {
-            pstmt.setString(1, incidentes);
-            pstmt.setString(2, aprendizajes);
-            pstmt.setInt(3, idVisita);
-            pstmt.setInt(4, idAlumno);
-            pstmt.executeUpdate();
-            return true;
-        } catch (SQLException e) {
-            System.err.println("Error al guardar reporte: " + e.getMessage());
-            return false;
-        }
+        try (Connection conn = ConexionDB.getConexion(); PreparedStatement pstmt = conn.prepareStatement(sql)) {
+            pstmt.setString(1, incidentes); pstmt.setString(2, aprendizajes);
+            pstmt.setInt(3, idVisita); pstmt.setInt(4, idAlumno);
+            pstmt.executeUpdate(); return true;
+        } catch (SQLException e) { return false; }
     }
 
-    // Obtener historial de reportes del Alumno (usa visita_id, alumno_id, empresa_id)
     public List<Object[]> obtenerHistorialReportesAlumno(int idAlumno) {
         List<Object[]> lista = new ArrayList<>();
-        String sql = "SELECT v.idVisita, e.nombre AS empresa, v.fecha " +
-                "FROM Alumno_Visita av " +
-                "INNER JOIN Visita v ON av.visita_id = v.idVisita " +
-                "INNER JOIN Empresa e ON v.empresa_id = e.idEmpresa " +
+        String sql = "SELECT v.idVisita, e.nombre AS empresa, v.fecha FROM Alumno_Visita av " +
+                "INNER JOIN Visita v ON av.visita_id = v.idVisita INNER JOIN Empresa e ON v.empresa_id = e.idEmpresa " +
                 "WHERE av.alumno_id = ? AND av.reporte_incidentes IS NOT NULL";
-        try (Connection conn = ConexionDB.getConexion();
-             PreparedStatement pstmt = conn.prepareStatement(sql)) {
+        try (Connection conn = ConexionDB.getConexion(); PreparedStatement pstmt = conn.prepareStatement(sql)) {
             pstmt.setInt(1, idAlumno);
             try (ResultSet rs = pstmt.executeQuery()) {
                 while (rs.next()) {
-                    lista.add(new Object[]{
-                            "V-" + rs.getInt("idVisita"),
-                            rs.getString("empresa"),
-                            rs.getDate("fecha").toString()
-                    });
-                }
-            }
-        } catch (SQLException e) {
-            System.err.println("Error al obtener historial: " + e.getMessage());
-        }
-        return lista;
-    }
-
-    // Actualizar rutas de PDF
-    public boolean actualizarRutaCartaPresentacion(int idVisita, String ruta) {
-        String sql = "UPDATE Visita SET RutaCartaPresentacion = ? WHERE idVisita = ?";
-        try (Connection conn = ConexionDB.getConexion();
-             PreparedStatement pstmt = conn.prepareStatement(sql)) {
-            pstmt.setString(1, ruta);
-            pstmt.setInt(2, idVisita);
-            pstmt.executeUpdate();
-            return true;
-        } catch (SQLException e) {
-            System.err.println("Error al actualizar ruta Carta Presentación: " + e.getMessage());
-            return false;
-        }
-    }
-
-    public boolean actualizarRutaCartaAgradecimiento(int idVisita, String ruta) {
-        String sql = "UPDATE Visita SET RutaCartaAgradecimiento = ? WHERE idVisita = ?";
-        try (Connection conn = ConexionDB.getConexion();
-             PreparedStatement pstmt = conn.prepareStatement(sql)) {
-            pstmt.setString(1, ruta);
-            pstmt.setInt(2, idVisita);
-            pstmt.executeUpdate();
-            return true;
-        } catch (SQLException e) {
-            System.err.println("Error al actualizar ruta Carta Agradecimiento: " + e.getMessage());
-            return false;
-        }
-    }
-
-    // Generar Carta Presentación (usa los nombres de columnas correctos)
-    public String generarYGuardarCartaPresentacion(int idVisita) {
-        String sql = "SELECT v.idVisita, v.fecha, v.hora, v.proposito, " +
-                "e.nombre, e.calle, e.numeroExt, e.colonia, e.correo_electronico, " +
-                "u.nombres, u.apellidoP, d.academia, " +
-                "m.nombreMateria AS materia " +
-                "FROM Visita v " +
-                "INNER JOIN Empresa e ON v.empresa_id = e.idEmpresa " +
-                "INNER JOIN Docente d ON v.docente_id = d.idDocente " +
-                "INNER JOIN Usuario u ON d.usuario_id = u.idUsuario " +
-                "INNER JOIN Materia m ON v.materia_id = m.idMateria " +
-                "WHERE v.idVisita = ?";
-        try (Connection conn = ConexionDB.getConexion();
-             PreparedStatement pstmt = conn.prepareStatement(sql)) {
-            pstmt.setInt(1, idVisita);
-            try (ResultSet rs = pstmt.executeQuery()) {
-                if (rs.next()) {
-                    Visita v = new Visita();
-                    v.setIdVisita(idVisita);
-                    v.setFecha(rs.getDate("fecha"));
-                    v.setHora(rs.getTime("hora"));
-                    v.setProposito(rs.getString("proposito"));
-
-                    Empresa e = new Empresa();
-                    e.setNombre(rs.getString("nombre"));
-                    e.setCalle(rs.getString("calle"));
-                    e.setNumeroExt(rs.getString("numeroExt"));
-                    e.setColonia(rs.getString("colonia"));
-                    e.setCorreo(rs.getString("correo_electronico"));
-
-                    Docente d = new Docente();
-                    d.setNombres(rs.getString("nombres"));
-                    d.setApellidoP(rs.getString("apellidoP"));
-                    d.setAcademia(rs.getString("academia"));
-
-                    Materia m = new Materia();
-                    m.setNombre(rs.getString("materia"));
-
-                    return com.itpn.scvi.util.GeneradorPDF.generarCartaPresentacion(v, d, e, m);
-                }
-            }
-        } catch (SQLException ex) {
-            System.err.println("Error al generar PDF de Carta Presentación: " + ex.getMessage());
-        }
-        return null;
-    }
-
-    // Generar Carta Agradecimiento
-    public String generarYGuardarCartaAgradecimiento(int idVisita) {
-        String sql = "SELECT v.idVisita, v.fecha, v.hora, " +
-                "e.nombre, e.correo_electronico, " +
-                "u.nombres, u.apellidoP, " +
-                "m.nombreMateria AS materia " +
-                "FROM Visita v " +
-                "INNER JOIN Empresa e ON v.empresa_id = e.idEmpresa " +
-                "INNER JOIN Docente d ON v.docente_id = d.idDocente " +
-                "INNER JOIN Usuario u ON d.usuario_id = u.idUsuario " +
-                "INNER JOIN Materia m ON v.materia_id = m.idMateria " +
-                "WHERE v.idVisita = ?";
-        try (Connection conn = ConexionDB.getConexion();
-             PreparedStatement pstmt = conn.prepareStatement(sql)) {
-            pstmt.setInt(1, idVisita);
-            try (ResultSet rs = pstmt.executeQuery()) {
-                if (rs.next()) {
-                    Visita v = new Visita();
-                    v.setIdVisita(idVisita);
-                    v.setFecha(rs.getDate("fecha"));
-                    v.setHora(rs.getTime("hora"));
-
-                    Empresa e = new Empresa();
-                    e.setNombre(rs.getString("nombre"));
-                    e.setCorreo(rs.getString("correo_electronico"));
-
-                    Docente d = new Docente();
-                    d.setNombres(rs.getString("nombres"));
-                    d.setApellidoP(rs.getString("apellidoP"));
-
-                    Materia m = new Materia();
-                    m.setNombre(rs.getString("materia"));
-
-                    int totalAsistentes = obtenerAlumnosRegistrados(idVisita).size();
-
-                    return com.itpn.scvi.util.GeneradorPDF.generarCartaAgradecimiento(v, d, e, m, totalAsistentes);
-                }
-            }
-        } catch (SQLException ex) {
-            System.err.println("Error al generar PDF de Carta Agradecimiento: " + ex.getMessage());
-        }
-        return null;
-    }
-
-    // Obtener alumnos que asistieron (usando alumno_id, visita_id)
-    public List<Object[]> obtenerAlumnosRegistrados(int idVisita) {
-        List<Object[]> lista = new ArrayList<>();
-        String sql = "SELECT a.idAlumno, u.nombres + ' ' + u.apellidoP AS alumno, a.nss " +
-                "FROM Alumno_Visita av " +
-                "INNER JOIN Alumno a ON av.alumno_id = a.idAlumno " +
-                "INNER JOIN Usuario u ON a.usuario_id = u.idUsuario " +
-                "WHERE av.visita_id = ? AND av.asistio = 1 " +
-                "ORDER BY u.apellidoP, u.nombres";
-        try (Connection conn = ConexionDB.getConexion();
-             PreparedStatement pstmt = conn.prepareStatement(sql)) {
-            pstmt.setInt(1, idVisita);
-            try (ResultSet rs = pstmt.executeQuery()) {
-                while (rs.next()) {
-                    lista.add(new Object[]{
-                            rs.getInt("idAlumno"),
-                            rs.getString("alumno"),
-                            rs.getString("nss")
-                    });
-                }
-            }
-        } catch (SQLException e) {
-            System.err.println("Error al obtener alumnos asistentes: " + e.getMessage());
-        }
-        return lista;
-    }
-
-    // Asignar transporte y evaluar (usa transporte_id, coordinacion_id)
-    public boolean asignarTransporteYEvaluar(int idVisita, String nuevoEstado, int idCoordinacion, String nombreChofer, int capacidad) {
-        String sqlInsert = "INSERT INTO Transporte (nombre_chofer, capacidad, coordinacion_id) VALUES (?, ?, ?)";
-        String sqlUpdate = "UPDATE Visita SET estado = ?, coordinacion_id = ?, transporte_id = ? WHERE idVisita = ?";
-
-        Connection conn = null;
-        try {
-            conn = ConexionDB.getConexion();
-            conn.setAutoCommit(false);
-
-            int idTransporteGenerado = -1;
-
-            if ("Aceptada".equals(nuevoEstado) && nombreChofer != null) {
-                try (PreparedStatement pstmtInsert = conn.prepareStatement(sqlInsert, Statement.RETURN_GENERATED_KEYS)) {
-                    pstmtInsert.setString(1, nombreChofer);
-                    pstmtInsert.setInt(2, capacidad);
-                    pstmtInsert.setInt(3, idCoordinacion);
-                    pstmtInsert.executeUpdate();
-                    try (ResultSet rs = pstmtInsert.getGeneratedKeys()) {
-                        if (rs.next()) idTransporteGenerado = rs.getInt(1);
-                    }
-                }
-            }
-
-            try (PreparedStatement pstmtUpdate = conn.prepareStatement(sqlUpdate)) {
-                pstmtUpdate.setString(1, nuevoEstado);
-                pstmtUpdate.setInt(2, idCoordinacion);
-                if (idTransporteGenerado != -1) {
-                    pstmtUpdate.setInt(3, idTransporteGenerado);
-                } else {
-                    pstmtUpdate.setNull(3, java.sql.Types.INTEGER);
-                }
-                pstmtUpdate.setInt(4, idVisita);
-                pstmtUpdate.executeUpdate();
-            }
-
-            conn.commit();
-            return true;
-        } catch (SQLException e) {
-            if (conn != null) { try { conn.rollback(); } catch (SQLException ex) {} }
-            System.err.println("Error al asignar transporte: " + e.getMessage());
-            return false;
-        } finally {
-            if (conn != null) { try { conn.setAutoCommit(true); } catch (SQLException ex) {} }
-        }
-    }
-
-    // Registrar alumno en visita (usa alumno_id, visita_id)
-    public boolean registrarAlumnoVisita(int idAlumno, int idVisita, String nss) {
-        String sqlInsert = "INSERT INTO Alumno_Visita (alumno_id, visita_id, asistio) VALUES (?, ?, 0)";
-        String sqlUpdateNss = "UPDATE Alumno SET nss = ? WHERE idAlumno = ?";
-
-        try (Connection conn = ConexionDB.getConexion()) {
-            try (PreparedStatement pstmt = conn.prepareStatement(sqlInsert)) {
-                pstmt.setInt(1, idAlumno);
-                pstmt.setInt(2, idVisita);
-                pstmt.executeUpdate();
-            }
-            try (PreparedStatement pstmt = conn.prepareStatement(sqlUpdateNss)) {
-                pstmt.setString(1, nss);
-                pstmt.setInt(2, idAlumno);
-                pstmt.executeUpdate();
-            }
-            return true;
-        } catch (SQLException e) {
-            System.err.println("Error al inscribir alumno: " + e.getMessage());
-            return false;
-        }
-    }
-
-    // Activar formulario
-    public boolean activarFormularioVisita(int idVisita, int idDocente) {
-        String sql = "UPDATE Visita SET formulario_activo = 1 WHERE idVisita = ? AND docente_id = ?";
-        try (Connection conn = ConexionDB.getConexion();
-             PreparedStatement pstmt = conn.prepareStatement(sql)) {
-            pstmt.setInt(1, idVisita);
-            pstmt.setInt(2, idDocente);
-            return pstmt.executeUpdate() > 0;
-        } catch (SQLException e) {
-            System.err.println("Error al activar formulario: " + e.getMessage());
-            return false;
-        }
-    }
-
-    // Obtener estado de pasos
-    public boolean[] obtenerEstadoPasos(int idVisita) {
-        boolean tieneFormulario = false;
-        boolean tieneReporte = false;
-        boolean tieneEvidencias = false;
-
-        String sql = "SELECT v.formulario_activo, v.RutaReporteGeneral, " +
-                "(SELECT COUNT(*) FROM Alumno_Visita WHERE visita_id = v.idVisita AND asistio = 1) as alumnos_asistieron " +
-                "FROM Visita v WHERE v.idVisita = ?";
-        try (Connection conn = ConexionDB.getConexion();
-             PreparedStatement pstmt = conn.prepareStatement(sql)) {
-            pstmt.setInt(1, idVisita);
-            try (ResultSet rs = pstmt.executeQuery()) {
-                if (rs.next()) {
-                    tieneFormulario = rs.getBoolean("formulario_activo");
-                    tieneReporte = rs.getInt("alumnos_asistieron") > 0;
-                    tieneEvidencias = rs.getString("RutaReporteGeneral") != null;
-                }
-            }
-        } catch (SQLException e) {
-            System.err.println("Error al obtener estado de pasos: " + e.getMessage());
-        }
-        return new boolean[]{tieneFormulario, tieneReporte, tieneEvidencias};
-    }
-
-    // Obtener visitas para el Alumno
-    public List<Object[]> obtenerVisitasAlumno(int idAlumno) {
-        List<Object[]> lista = new ArrayList<>();
-        String sql = "SELECT v.idVisita, e.nombre AS empresa, m.nombreMateria AS materia, v.fecha, " +
-                "CASE WHEN av.visita_id IS NOT NULL THEN 1 ELSE 0 END as inscrito, " +
-                "av.asistio, av.reporte_incidentes, a.nss " +
-                "FROM Visita v " +
-                "INNER JOIN Empresa e ON v.empresa_id = e.idEmpresa " +
-                "INNER JOIN Materia m ON v.materia_id = m.idMateria " +
-                "LEFT JOIN Alumno_Visita av ON av.visita_id = v.idVisita AND av.alumno_id = ? " +
-                "INNER JOIN Alumno a ON a.idAlumno = ? " +
-                "WHERE v.estado = 'Aceptada' AND v.formulario_activo = 1";
-        try (Connection conn = ConexionDB.getConexion();
-             PreparedStatement pstmt = conn.prepareStatement(sql)) {
-            pstmt.setInt(1, idAlumno);
-            pstmt.setInt(2, idAlumno);
-            try (ResultSet rs = pstmt.executeQuery()) {
-                while (rs.next()) {
-                    lista.add(new Object[]{
-                            rs.getInt("idVisita"),
-                            rs.getString("empresa"),
-                            rs.getString("materia"),
-                            rs.getDate("fecha").toString(),
-                            rs.getBoolean("inscrito"),
-                            rs.getBoolean("asistio"),
-                            rs.getString("reporte_incidentes") != null,
-                            rs.getString("nss") != null && !rs.getString("nss").isEmpty()
-                    });
+                    lista.add(new Object[]{"V-" + rs.getInt("idVisita"), rs.getString("empresa"), rs.getDate("fecha").toString()});
                 }
             }
         } catch (SQLException e) { }
         return lista;
     }
 
-    // Obtener visitas concluidas para reportes
-    public List<Object[]> obtenerVisitasParaReportes() {
-        List<Object[]> lista = new ArrayList<>();
-        String sql = "SELECT v.idVisita, e.nombre AS empresa, u.nombres + ' ' + u.apellidoP AS docente, " +
-                "v.fecha, v.RutaCartaPresentacion, v.RutaCartaAgradecimiento, v.RutaReporteGeneral, v.RutaAcuseFirmado " +
-                "FROM Visita v " +
-                "INNER JOIN Empresa e ON v.empresa_id = e.idEmpresa " +
-                "INNER JOIN Docente d ON v.docente_id = d.idDocente " +
-                "INNER JOIN Usuario u ON d.usuario_id = u.idUsuario " +
-                "WHERE v.estado = 'Concluida' " +
-                "ORDER BY v.fecha DESC";
-        try (Connection conn = ConexionDB.getConexion();
-             PreparedStatement pstmt = conn.prepareStatement(sql);
-             ResultSet rs = pstmt.executeQuery()) {
-            while (rs.next()) {
-                lista.add(new Object[]{
-                        "V-" + rs.getInt("idVisita"),
-                        rs.getString("empresa"),
-                        rs.getString("docente"),
-                        rs.getDate("fecha").toString(),
-                        rs.getString("RutaCartaPresentacion"),
-                        rs.getString("RutaCartaAgradecimiento"),
-                        rs.getString("RutaReporteGeneral"),
-                        rs.getString("RutaAcuseFirmado")
-                });
-            }
-        } catch (SQLException e) { System.err.println("Error reportes: " + e.getMessage()); }
-        return lista;
+    public boolean actualizarRutaCartaPresentacion(int idVisita, String ruta) {
+        String sql = "UPDATE Visita SET RutaCartaPresentacion = ? WHERE idVisita = ?";
+        try (Connection conn = ConexionDB.getConexion(); PreparedStatement pstmt = conn.prepareStatement(sql)) {
+            pstmt.setString(1, ruta); pstmt.setInt(2, idVisita); pstmt.executeUpdate(); return true;
+        } catch (SQLException e) { return false; }
     }
 
-    // Generar Reporte General (Docente)
-    public String generarYGuardarReporteGeneral(int idVisita) {
-        String sql = "SELECT v.idVisita, v.fecha, v.hora, v.proposito, " +
-                "e.nombre, u.nombres, u.apellidoP, m.nombreMateria AS materia, " +
-                "t.nombre_chofer, t.capacidad " +
-                "FROM Visita v " +
-                "INNER JOIN Empresa e ON v.empresa_id = e.idEmpresa " +
-                "INNER JOIN Docente d ON v.docente_id = d.idDocente " +
-                "INNER JOIN Usuario u ON d.usuario_id = u.idUsuario " +
-                "INNER JOIN Materia m ON v.materia_id = m.idMateria " +
-                "LEFT JOIN Transporte t ON v.transporte_id = t.idTransporte " +
-                "WHERE v.idVisita = ?";
-        try (Connection conn = ConexionDB.getConexion();
-             PreparedStatement pstmt = conn.prepareStatement(sql)) {
+    public boolean actualizarRutaCartaAgradecimiento(int idVisita, String ruta) {
+        String sql = "UPDATE Visita SET RutaCartaAgradecimiento = ? WHERE idVisita = ?";
+        try (Connection conn = ConexionDB.getConexion(); PreparedStatement pstmt = conn.prepareStatement(sql)) {
+            pstmt.setString(1, ruta); pstmt.setInt(2, idVisita); pstmt.executeUpdate(); return true;
+        } catch (SQLException e) { return false; }
+    }
+
+    public String generarYGuardarCartaPresentacion(int idVisita) {
+        String sql = "SELECT v.idVisita, v.fecha, v.hora, v.proposito, e.nombre, e.calle, e.numeroExt, e.colonia, e.correo_electronico, " +
+                "u.nombres, u.apellidoP, d.academia, m.nombreMateria AS materia FROM Visita v " +
+                "INNER JOIN Empresa e ON v.empresa_id = e.idEmpresa INNER JOIN Docente d ON v.docente_id = d.idDocente " +
+                "INNER JOIN Usuario u ON d.usuario_id = u.idUsuario INNER JOIN Materia m ON v.materia_id = m.idMateria WHERE v.idVisita = ?";
+        try (Connection conn = ConexionDB.getConexion(); PreparedStatement pstmt = conn.prepareStatement(sql)) {
             pstmt.setInt(1, idVisita);
             try (ResultSet rs = pstmt.executeQuery()) {
                 if (rs.next()) {
-                    Visita v = new Visita();
-                    v.setIdVisita(idVisita);
-                    v.setFecha(rs.getDate("fecha"));
-                    v.setHora(rs.getTime("hora"));
-                    v.setProposito(rs.getString("proposito"));
-
-                    Empresa e = new Empresa();
-                    e.setNombre(rs.getString("nombre"));
-
-                    Docente d = new Docente();
-                    d.setNombres(rs.getString("nombres"));
-                    d.setApellidoP(rs.getString("apellidoP"));
-
-                    Materia m = new Materia();
-                    m.setNombre(rs.getString("materia"));
-
-                    String chofer = rs.getString("nombre_chofer");
-                    int capacidad = rs.getInt("capacidad");
-                    String infoTransporte = (chofer != null && !chofer.trim().isEmpty())
-                            ? chofer + (capacidad > 0 ? " (Cap. " + capacidad + ")" : "")
-                            : "Asignado por Coordinación";
-
-                    List<Object[]> alumnos = obtenerAlumnosRegistrados(idVisita);
-
-                    return com.itpn.scvi.util.GeneradorPDF.generarReporteGeneral(v, d, e, m, infoTransporte, alumnos);
+                    Visita v = new Visita(); v.setIdVisita(idVisita); v.setFecha(rs.getDate("fecha")); v.setHora(rs.getTime("hora")); v.setProposito(rs.getString("proposito"));
+                    Empresa e = new Empresa(); e.setNombre(rs.getString("nombre")); e.setCalle(rs.getString("calle")); e.setNumeroExt(rs.getString("numeroExt")); e.setColonia(rs.getString("colonia")); e.setCorreo(rs.getString("correo_electronico"));
+                    Docente d = new Docente(); d.setNombres(rs.getString("nombres")); d.setApellidoP(rs.getString("apellidoP")); d.setAcademia(rs.getString("academia"));
+                    Materia m = new Materia(); m.setNombre(rs.getString("materia"));
+                    return com.itpn.scvi.util.GeneradorPDF.generarCartaPresentacion(v, d, e, m);
                 }
             }
-        } catch (SQLException ex) {
-            System.err.println("Error Reporte General: " + ex.getMessage());
-        }
+        } catch (SQLException ex) { System.err.println("Error PDF Presentación: " + ex.getMessage()); }
         return null;
     }
 
-    // Guardar rutas de Reporte General y Acuse Firmado
+    public String generarYGuardarCartaAgradecimiento(int idVisita) {
+        String sql = "SELECT v.idVisita, v.fecha, v.hora, e.nombre, e.correo_electronico, u.nombres, u.apellidoP, m.nombreMateria AS materia " +
+                "FROM Visita v INNER JOIN Empresa e ON v.empresa_id = e.idEmpresa INNER JOIN Docente d ON v.docente_id = d.idDocente " +
+                "INNER JOIN Usuario u ON d.usuario_id = u.idUsuario INNER JOIN Materia m ON v.materia_id = m.idMateria WHERE v.idVisita = ?";
+        try (Connection conn = ConexionDB.getConexion(); PreparedStatement pstmt = conn.prepareStatement(sql)) {
+            pstmt.setInt(1, idVisita);
+            try (ResultSet rs = pstmt.executeQuery()) {
+                if (rs.next()) {
+                    Visita v = new Visita(); v.setIdVisita(idVisita); v.setFecha(rs.getDate("fecha")); v.setHora(rs.getTime("hora"));
+                    Empresa e = new Empresa(); e.setNombre(rs.getString("nombre")); e.setCorreo(rs.getString("correo_electronico"));
+                    Docente d = new Docente(); d.setNombres(rs.getString("nombres")); d.setApellidoP(rs.getString("apellidoP"));
+                    Materia m = new Materia(); m.setNombre(rs.getString("materia"));
+                    int totalAsistentes = obtenerAlumnosRegistrados(idVisita).size();
+                    return com.itpn.scvi.util.GeneradorPDF.generarCartaAgradecimiento(v, d, e, m, totalAsistentes);
+                }
+            }
+        } catch (SQLException ex) { System.err.println("Error PDF Agradecimiento: " + ex.getMessage()); }
+        return null;
+    }
+
+    public List<Object[]> obtenerAlumnosRegistrados(int idVisita) {
+        List<Object[]> lista = new ArrayList<>();
+        String sql = "SELECT a.idAlumno, u.nombres + ' ' + u.apellidoP AS alumno, a.nss FROM Alumno_Visita av " +
+                "INNER JOIN Alumno a ON av.alumno_id = a.idAlumno INNER JOIN Usuario u ON a.usuario_id = u.idUsuario " +
+                "WHERE av.visita_id = ? AND av.asistio = 1 ORDER BY u.apellidoP, u.nombres";
+        try (Connection conn = ConexionDB.getConexion(); PreparedStatement pstmt = conn.prepareStatement(sql)) {
+            pstmt.setInt(1, idVisita);
+            try (ResultSet rs = pstmt.executeQuery()) {
+                while (rs.next()) { lista.add(new Object[]{ rs.getInt("idAlumno"), rs.getString("alumno"), rs.getString("nss") }); }
+            }
+        } catch (SQLException e) { }
+        return lista;
+    }
+
+    public boolean asignarTransporteYEvaluar(int idVisita, String nuevoEstado, int idCoordinacion, String nombreChofer, int capacidad) {
+        String sqlInsert = "INSERT INTO Transporte (nombre_chofer, capacidad, coordinacion_id) VALUES (?, ?, ?)";
+        String sqlUpdate = "UPDATE Visita SET estado = ?, coordinacion_id = ?, transporte_id = ? WHERE idVisita = ?";
+        Connection conn = null;
+        try {
+            conn = ConexionDB.getConexion(); conn.setAutoCommit(false);
+            int idTransporteGenerado = -1;
+            if ("Aceptada".equals(nuevoEstado) && nombreChofer != null) {
+                try (PreparedStatement pstmtInsert = conn.prepareStatement(sqlInsert, Statement.RETURN_GENERATED_KEYS)) {
+                    pstmtInsert.setString(1, nombreChofer); pstmtInsert.setInt(2, capacidad); pstmtInsert.setInt(3, idCoordinacion); pstmtInsert.executeUpdate();
+                    try (ResultSet rs = pstmtInsert.getGeneratedKeys()) { if (rs.next()) idTransporteGenerado = rs.getInt(1); }
+                }
+            }
+            try (PreparedStatement pstmtUpdate = conn.prepareStatement(sqlUpdate)) {
+                pstmtUpdate.setString(1, nuevoEstado); pstmtUpdate.setInt(2, idCoordinacion);
+                if (idTransporteGenerado != -1) pstmtUpdate.setInt(3, idTransporteGenerado); else pstmtUpdate.setNull(3, java.sql.Types.INTEGER);
+                pstmtUpdate.setInt(4, idVisita); pstmtUpdate.executeUpdate();
+            }
+            conn.commit(); return true;
+        } catch (SQLException e) {
+            if (conn != null) { try { conn.rollback(); } catch (SQLException ex) {} }
+            return false;
+        } finally { if (conn != null) { try { conn.setAutoCommit(true); } catch (SQLException ex) {} } }
+    }
+
+    public boolean registrarAlumnoVisita(int idAlumno, int idVisita, String nss) {
+        String sqlInsert = "INSERT INTO Alumno_Visita (alumno_id, visita_id, asistio) VALUES (?, ?, 0)";
+        String sqlUpdateNss = "UPDATE Alumno SET nss = ? WHERE idAlumno = ?";
+        try (Connection conn = ConexionDB.getConexion()) {
+            try (PreparedStatement pstmt = conn.prepareStatement(sqlInsert)) { pstmt.setInt(1, idAlumno); pstmt.setInt(2, idVisita); pstmt.executeUpdate(); }
+            try (PreparedStatement pstmt = conn.prepareStatement(sqlUpdateNss)) { pstmt.setString(1, nss); pstmt.setInt(2, idAlumno); pstmt.executeUpdate(); }
+            return true;
+        } catch (SQLException e) { return false; }
+    }
+
+    public boolean activarFormularioVisita(int idVisita, int idDocente) {
+        String sql = "UPDATE Visita SET formulario_activo = 1 WHERE idVisita = ? AND docente_id = ?";
+        try (Connection conn = ConexionDB.getConexion(); PreparedStatement pstmt = conn.prepareStatement(sql)) {
+            pstmt.setInt(1, idVisita); pstmt.setInt(2, idDocente); return pstmt.executeUpdate() > 0;
+        } catch (SQLException e) { return false; }
+    }
+
+    public boolean[] obtenerEstadoPasos(int idVisita) {
+        boolean tieneFormulario = false, tieneReporte = false, tieneEvidencias = false;
+        String sql = "SELECT v.formulario_activo, v.RutaReporteGeneral, (SELECT COUNT(*) FROM Alumno_Visita WHERE visita_id = v.idVisita AND asistio = 1) as alumnos_asistieron FROM Visita v WHERE v.idVisita = ?";
+        try (Connection conn = ConexionDB.getConexion(); PreparedStatement pstmt = conn.prepareStatement(sql)) {
+            pstmt.setInt(1, idVisita);
+            try (ResultSet rs = pstmt.executeQuery()) {
+                if (rs.next()) {
+                    tieneFormulario = rs.getBoolean("formulario_activo"); tieneReporte = rs.getInt("alumnos_asistieron") > 0; tieneEvidencias = rs.getString("RutaReporteGeneral") != null;
+                }
+            }
+        } catch (SQLException e) { }
+        return new boolean[]{tieneFormulario, tieneReporte, tieneEvidencias};
+    }
+
+    public List<Object[]> obtenerVisitasAlumno(int idAlumno) {
+        List<Object[]> lista = new ArrayList<>();
+        String sql = "SELECT v.idVisita, e.nombre AS empresa, m.nombreMateria AS materia, v.fecha, CASE WHEN av.visita_id IS NOT NULL THEN 1 ELSE 0 END as inscrito, av.asistio, av.reporte_incidentes, a.nss " +
+                "FROM Visita v INNER JOIN Empresa e ON v.empresa_id = e.idEmpresa INNER JOIN Materia m ON v.materia_id = m.idMateria " +
+                "LEFT JOIN Alumno_Visita av ON av.visita_id = v.idVisita AND av.alumno_id = ? INNER JOIN Alumno a ON a.idAlumno = ? WHERE v.estado = 'Aceptada' AND v.formulario_activo = 1";
+        try (Connection conn = ConexionDB.getConexion(); PreparedStatement pstmt = conn.prepareStatement(sql)) {
+            pstmt.setInt(1, idAlumno); pstmt.setInt(2, idAlumno);
+            try (ResultSet rs = pstmt.executeQuery()) {
+                while (rs.next()) {
+                    lista.add(new Object[]{ rs.getInt("idVisita"), rs.getString("empresa"), rs.getString("materia"), rs.getDate("fecha").toString(), rs.getBoolean("inscrito"), rs.getBoolean("asistio"), rs.getString("reporte_incidentes") != null, rs.getString("nss") != null && !rs.getString("nss").isEmpty() });
+                }
+            }
+        } catch (SQLException e) { }
+        return lista;
+    }
+
+    public List<Object[]> obtenerVisitasParaReportes() {
+        List<Object[]> lista = new ArrayList<>();
+        String sql = "SELECT v.idVisita, e.nombre AS empresa, u.nombres + ' ' + u.apellidoP AS docente, v.fecha, v.RutaCartaPresentacion, v.RutaCartaAgradecimiento, v.RutaReporteGeneral, v.RutaAcuseFirmado " +
+                "FROM Visita v INNER JOIN Empresa e ON v.empresa_id = e.idEmpresa INNER JOIN Docente d ON v.docente_id = d.idDocente " +
+                "INNER JOIN Usuario u ON d.usuario_id = u.idUsuario WHERE v.estado = 'Concluida' ORDER BY v.fecha DESC";
+        try (Connection conn = ConexionDB.getConexion(); PreparedStatement pstmt = conn.prepareStatement(sql); ResultSet rs = pstmt.executeQuery()) {
+            while (rs.next()) {
+                lista.add(new Object[]{ "V-" + rs.getInt("idVisita"), rs.getString("empresa"), rs.getString("docente"), rs.getDate("fecha").toString(), rs.getString("RutaCartaPresentacion"), rs.getString("RutaCartaAgradecimiento"), rs.getString("RutaReporteGeneral"), rs.getString("RutaAcuseFirmado") });
+            }
+        } catch (SQLException e) { }
+        return lista;
+    }
+
+    public String generarYGuardarReporteGeneral(int idVisita) {
+        String sql = "SELECT v.idVisita, v.fecha, v.hora, v.proposito, e.nombre, u.nombres, u.apellidoP, m.nombreMateria AS materia, t.nombre_chofer, t.capacidad " +
+                "FROM Visita v INNER JOIN Empresa e ON v.empresa_id = e.idEmpresa INNER JOIN Docente d ON v.docente_id = d.idDocente " +
+                "INNER JOIN Usuario u ON d.usuario_id = u.idUsuario INNER JOIN Materia m ON v.materia_id = m.idMateria " +
+                "LEFT JOIN Transporte t ON v.transporte_id = t.idTransporte WHERE v.idVisita = ?";
+        try (Connection conn = ConexionDB.getConexion(); PreparedStatement pstmt = conn.prepareStatement(sql)) {
+            pstmt.setInt(1, idVisita);
+            try (ResultSet rs = pstmt.executeQuery()) {
+                if (rs.next()) {
+                    Visita v = new Visita(); v.setIdVisita(idVisita); v.setFecha(rs.getDate("fecha")); v.setHora(rs.getTime("hora")); v.setProposito(rs.getString("proposito"));
+                    Empresa e = new Empresa(); e.setNombre(rs.getString("nombre"));
+                    Docente d = new Docente(); d.setNombres(rs.getString("nombres")); d.setApellidoP(rs.getString("apellidoP"));
+                    Materia m = new Materia(); m.setNombre(rs.getString("materia"));
+                    String chofer = rs.getString("nombre_chofer"); int capacidad = rs.getInt("capacidad");
+                    String infoTransporte = (chofer != null && !chofer.trim().isEmpty()) ? chofer + (capacidad > 0 ? " (Cap. " + capacidad + ")" : "") : "Asignado por Coordinación";
+                    List<Object[]> alumnos = obtenerAlumnosRegistrados(idVisita);
+                    return com.itpn.scvi.util.GeneradorPDF.generarReporteGeneral(v, d, e, m, infoTransporte, alumnos);
+                }
+            }
+        } catch (SQLException ex) { }
+        return null;
+    }
+
     public boolean guardarEvidenciasPDF(int idVisita, String rutaReporte, String rutaAcuse) {
         String sql = "UPDATE Visita SET RutaReporteGeneral = ?, RutaAcuseFirmado = ? WHERE idVisita = ?";
-        try (Connection conn = ConexionDB.getConexion();
-             PreparedStatement pstmt = conn.prepareStatement(sql)) {
-            pstmt.setString(1, rutaReporte);
-            pstmt.setString(2, rutaAcuse);
-            pstmt.setInt(3, idVisita);
-            pstmt.executeUpdate();
-            return true;
-        } catch (SQLException e) {
-            System.err.println("Error al guardar evidencias PDF: " + e.getMessage());
-            return false;
-        }
+        try (Connection conn = ConexionDB.getConexion(); PreparedStatement pstmt = conn.prepareStatement(sql)) {
+            pstmt.setString(1, rutaReporte); pstmt.setString(2, rutaAcuse); pstmt.setInt(3, idVisita); pstmt.executeUpdate(); return true;
+        } catch (SQLException e) { return false; }
     }
 }

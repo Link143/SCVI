@@ -63,4 +63,22 @@ public class UsuarioDAO {
         }
         return usuarioLogueado;
     }
+
+    // NUEVO MÉTODO: Implementando sp_RegistrarAlumno
+    public boolean registrarAlumno(String nss, String carrera, String grupo, int semestre, int usuarioId) {
+        String sql = "{call sp_RegistrarAlumno (?, ?, ?, ?, ?)}";
+        try (Connection conn = ConexionDB.getConexion();
+             CallableStatement cstmt = conn.prepareCall(sql)) {
+            cstmt.setString(1, nss);
+            cstmt.setString(2, carrera);
+            cstmt.setString(3, grupo);
+            cstmt.setInt(4, semestre);
+            cstmt.setInt(5, usuarioId);
+            cstmt.execute();
+            return true;
+        } catch (SQLException e) {
+            System.err.println("Error al registrar alumno (SP): " + e.getMessage());
+            return false;
+        }
+    }
 }

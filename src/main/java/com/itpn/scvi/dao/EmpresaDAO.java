@@ -19,7 +19,6 @@ public class EmpresaDAO {
                 e.setIdEmpresa(rs.getInt("idEmpresa"));
                 e.setNombre(rs.getString("nombre"));
                 e.setCalle(rs.getString("calle"));
-                // numeroExt es INT NULL, lo manejamos como String
                 e.setNumeroExt(rs.getString("numeroExt"));
                 e.setColonia(rs.getString("colonia"));
                 e.setCorreo(rs.getString("correo_electronico"));
@@ -37,7 +36,6 @@ public class EmpresaDAO {
              PreparedStatement pstmt = conn.prepareStatement(sql)) {
             pstmt.setString(1, emp.getNombre());
             pstmt.setString(2, emp.getCalle());
-            // Convertir a entero si no es nulo
             if (emp.getNumeroExt() != null && !emp.getNumeroExt().trim().isEmpty()) {
                 pstmt.setInt(3, Integer.parseInt(emp.getNumeroExt().trim()));
             } else {
@@ -51,5 +49,29 @@ public class EmpresaDAO {
             System.err.println("Error al agregar empresa: " + e.getMessage());
             return false;
         }
+    }
+
+    // NUEVO MÉTODO: Implementando sp_BuscarEmpresa
+    public Empresa buscarEmpresaPorId(int idEmpresa) {
+        Empresa emp = null;
+        String sql = "{call sp_BuscarEmpresa (?)}";
+        try (Connection conn = ConexionDB.getConexion();
+             CallableStatement cstmt = conn.prepareCall(sql)) {
+            cstmt.setInt(1, idEmpresa);
+            try (ResultSet rs = cstmt.executeQuery()) {
+                if (rs.next()) {
+                    emp = new Empresa();
+                    emp.setIdEmpresa(rs.getInt("idEmpresa"));
+                    emp.setNombre(rs.getString("nombre"));
+                    emp.setCalle(rs.getString("calle"));
+                    emp.setColonia(rs.getString("colonia"));
+                    emp.setNumeroExt(rs.getString("numeroExt"));
+                    emp.setCorreo(rs.getString("correo_electronico"));
+                }
+            }
+        } catch (SQLException e) {
+            System.err.println("Error al buscar empresa (SP): " + e.getMessage());
+        }
+        return emp;
     }
 }

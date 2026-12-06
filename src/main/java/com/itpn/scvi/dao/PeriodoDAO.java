@@ -58,4 +58,20 @@ public class PeriodoDAO {
             return false;
         }
     }
+
+    // NUEVO MÉTODO: Implementando sp_ActualizarFechaVisita
+    public boolean actualizarPeriodo(int idPeriodo, Date fechaInicio, Date fechaFin) {
+        String sql = "{call sp_ActualizarFechaVisita (?, ?, ?)}";
+        try (Connection conn = ConexionDB.getConexion();
+             CallableStatement cstmt = conn.prepareCall(sql)) {
+            cstmt.setInt(1, idPeriodo);
+            cstmt.setDate(2, fechaInicio);
+            cstmt.setDate(3, fechaFin);
+            cstmt.execute();
+            return true;
+        } catch (SQLException e) {
+            System.err.println("Error al actualizar periodo (SP): " + e.getMessage());
+            return false;
+        }
+    }
 }
