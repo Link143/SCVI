@@ -33,6 +33,7 @@ public class VisitaService {
     }
 
     public List<Materia> obtenerMateriasDisponibles() { return visitaDAO.obtenerMaterias(); }
+    public List<Object[]> obtenerCatalogoTransportes() { return visitaDAO.obtenerCatalogoTransportes(); }
     public List<Object[]> obtenerVisitasDocente(int idDocente) { return visitaDAO.obtenerVisitasPorDocente(idDocente); }
     public List<Object[]> obtenerTodasLasVisitas() { return visitaDAO.obtenerTodasLasVisitas(); }
     public boolean[] obtenerEstadoPasosVisita(int idVisita) { return visitaDAO.obtenerEstadoPasos(idVisita); }
@@ -41,7 +42,6 @@ public class VisitaService {
         return visitaDAO.activarFormularioVisita(idVisita, idDocente) ? "OK" : "Error al activar el formulario.";
     }
 
-    public boolean guardarTransporte(int idVisita, String chofer, int capacidad) { return visitaDAO.guardarTransporte(idVisita, chofer, capacidad); }
     public List<Object[]> obtenerAlumnosInscritos(int idVisita) { return visitaDAO.obtenerAlumnosInscritos(idVisita); }
     public boolean actualizarAsistencia(int idVisita, int idAlumno, boolean asistio) { return visitaDAO.actualizarAsistencia(idVisita, idAlumno, asistio); }
 
@@ -81,9 +81,8 @@ public class VisitaService {
         return visitaDAO.concluirVisitaConMensaje(idVisita, idCoordinacion);
     }
 
-    public String evaluarSolicitudConTransporte(int idVisita, String nuevoEstado, int idCoordinacion, String nombreChofer) {
-        int capacidadFija = 18;
-        return visitaDAO.asignarTransporteYEvaluarConMensaje(idVisita, nuevoEstado, idCoordinacion, nombreChofer, capacidadFija);
+    public String evaluarSolicitudConTransporte(int idVisita, String nuevoEstado, int idCoordinacion, Integer idTransporte) {
+        return visitaDAO.asignarTransporteYEvaluarConMensaje(idVisita, nuevoEstado, idCoordinacion, idTransporte);
     }
 
     public String registrarNssAlumno(int idAlumno, int idVisita, String nss) {

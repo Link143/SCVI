@@ -8,6 +8,7 @@ import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import java.awt.*;
 import java.awt.event.ActionEvent;
+import java.util.List;
 
 public class DialogoGestionVisita extends JDialog {
 
@@ -22,6 +23,23 @@ public class DialogoGestionVisita extends JDialog {
     private static final Color COLOR_VERDE          = new Color(0x059669);
     private static final Color COLOR_ROJO           = new Color(0xDC2626);
 
+    private static class ItemTransporte {
+        final int idTransporte;
+        final String nombreChofer;
+        final int capacidad;
+
+        ItemTransporte(int idTransporte, String nombreChofer, int capacidad) {
+            this.idTransporte = idTransporte;
+            this.nombreChofer = nombreChofer;
+            this.capacidad = capacidad;
+        }
+
+        @Override
+        public String toString() {
+            return nombreChofer + " (Cap. " + capacidad + " pasajeros)";
+        }
+    }
+
     private final int idVisita;
     private final String empresa;
     private final String estadoActual;
@@ -30,7 +48,8 @@ public class DialogoGestionVisita extends JDialog {
     private final VistaCoordinador vistaPadre;
 
     private JComboBox<String> cbEstado;
-    private JComboBox<String> cbChofer;
+    private JComboBox<ItemTransporte> cbChofer;
+    private JLabel badgeCapacidad;
     private JLabel lblEstadoTransporte;
     private JButton btnGuardar;
 
@@ -176,22 +195,34 @@ public class DialogoGestionVisita extends JDialog {
 
             JLabel lblChoferInfo = crearLabel("Asignar Chofer Oficial:");
 
-            JLabel badgeVan = new JLabel("Capacidad Van: 18 personas");
-            badgeVan.setFont(new Font("SansSerif", Font.BOLD, 11));
-            badgeVan.setForeground(new Color(0x1E40AF));
+            badgeCapacidad = new JLabel("Capacidad: —");
+            badgeCapacidad.setFont(new Font("SansSerif", Font.BOLD, 11));
+            badgeCapacidad.setForeground(new Color(0x1E40AF));
 
             headTrans.add(lblChoferInfo, BorderLayout.WEST);
-            headTrans.add(badgeVan, BorderLayout.EAST);
+            headTrans.add(badgeCapacidad, BorderLayout.EAST);
 
-            cbChofer = new JComboBox<>(new String[]{
-                    "Juan Pérez (Unidad 01)",
-                    "Carlos Ruiz (Unidad 02)",
-                    "Miguel Sánchez (Unidad 03)"
-            });
+            cbChofer = new JComboBox<>();
+            List<Object[]> transportes = visitaService.obtenerCatalogoTransportes();
+            for (Object[] t : transportes) {
+                cbChofer.addItem(new ItemTransporte((int) t[0], (String) t[1], (int) t[2]));
+            }
             cbChofer.setMaximumSize(new Dimension(Integer.MAX_VALUE, 38));
             cbChofer.setPreferredSize(new Dimension(0, 38));
             cbChofer.setAlignmentX(Component.LEFT_ALIGNMENT);
             cbChofer.putClientProperty(FlatClientProperties.STYLE, "arc: 8");
+
+            if (cbChofer.getItemCount() > 0) {
+                ItemTransporte primero = (ItemTransporte) cbChofer.getSelectedItem();
+                badgeCapacidad.setText("Capacidad: " + primero.capacidad + " personas");
+            }
+
+            cbChofer.addActionListener(e -> {
+                ItemTransporte sel = (ItemTransporte) cbChofer.getSelectedItem();
+                if (sel != null) {
+                    badgeCapacidad.setText("Capacidad: " + sel.capacidad + " personas");
+                }
+            });
 
             boolean inicialAceptada = "Aceptada".equals(cbEstado.getSelectedItem());
             cbChofer.setEnabled(inicialAceptada);
@@ -352,14 +383,15 @@ public class DialogoGestionVisita extends JDialog {
 
     private void guardarEvaluacion() {
         String nuevoEstado = (String) cbEstado.getSelectedItem();
-        String nombreChofer = (String) cbChofer.getSelectedItem();
+        ItemTransporte transporteSel = (ItemTransporte) cbChofer.getSelectedItem();
 
-        if ("Aceptada".equals(nuevoEstado) && nombreChofer == null) {
-            JOptionPane.showMessageDialog(this, "Debes seleccionar un chofer para aceptar la visita.", "Atención", JOptionPane.WARNING_MESSAGE);
+        if ("Aceptada".equals(nuevoEstado) && transporteSel == null) {
+            JOptionPane.showMessageDialog(this, "Debes seleccionar un chofer del catálogo para aceptar la visita.", "Atención", JOptionPane.WARNING_MESSAGE);
             return;
         }
 
-        String resultado = visitaService.evaluarSolicitudConTransporte(idVisita, nuevoEstado, coordinador.getIdCoordinacion(), nombreChofer);
+        Integer idTransporte = ("Aceptada".equals(nuevoEstado) && transporteSel != null) ? transporteSel.idTransporte : null;
+        String resultado = visitaService.evaluarSolicitudConTransporte(idVisita, nuevoEstado, coordinador.getIdCoordinacion(), idTransporte);
 
         if ("OK".equals(resultado)) {
             JOptionPane.showMessageDialog(this, "Evaluación guardada correctamente.", "Éxito", JOptionPane.INFORMATION_MESSAGE);
