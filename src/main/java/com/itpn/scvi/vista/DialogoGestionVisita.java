@@ -20,6 +20,7 @@ public class DialogoGestionVisita extends JDialog {
     private static final Color COLOR_TEXTO_OSCURO   = new Color(0x0F172A);
     private static final Color COLOR_TEXTO_SECUND   = new Color(0x64748B);
     private static final Color COLOR_VERDE          = new Color(0x059669);
+    private static final Color COLOR_ROJO           = new Color(0xDC2626);
 
     private final int idVisita;
     private final String empresa;
@@ -51,7 +52,6 @@ public class DialogoGestionVisita extends JDialog {
     }
 
     private void inicializarComponentes() {
-        // Cabecera institucional
         JPanel barra = new JPanel(new BorderLayout());
         barra.setBackground(COLOR_BARRA_OSCURA);
         barra.setPreferredSize(new Dimension(0, 62));
@@ -65,7 +65,7 @@ public class DialogoGestionVisita extends JDialog {
         lblTitulo.setForeground(Color.WHITE);
         lblTitulo.setFont(new Font("SansSerif", Font.BOLD, 16));
 
-        JLabel lblSub = new JLabel("Revisión de solicitud, asignación de transporte y cierre documental");
+        JLabel lblSub = new JLabel("Revisión de solicitud, asignación de transporte y cierre de expediente");
         lblSub.setForeground(new Color(0x94A3B8));
         lblSub.setFont(new Font("SansSerif", Font.PLAIN, 12));
 
@@ -81,13 +81,11 @@ public class DialogoGestionVisita extends JDialog {
         barra.add(lineaGuinda, BorderLayout.SOUTH);
         add(barra, BorderLayout.NORTH);
 
-        // Cuerpo principal
         JPanel cuerpo = new JPanel();
         cuerpo.setLayout(new BoxLayout(cuerpo, BoxLayout.Y_AXIS));
         cuerpo.setBackground(COLOR_FONDO_LIENZO);
         cuerpo.setBorder(new EmptyBorder(20, 24, 20, 24));
 
-        // Tarjeta 1: Resumen de la visita
         JPanel cardResumen = new JPanel(new BorderLayout(12, 0));
         cardResumen.setBackground(COLOR_TARJETA);
         cardResumen.setBorder(BorderFactory.createCompoundBorder(
@@ -122,8 +120,24 @@ public class DialogoGestionVisita extends JDialog {
         cuerpo.add(cardResumen);
         cuerpo.add(Box.createVerticalStrut(14));
 
-        // Tarjeta 2: Contenido según estado actual
-        if (!"Aceptada".equals(estadoActual) && !"Concluida".equals(estadoActual)) {
+        if ("Rechazada".equals(estadoActual)) {
+            JPanel cardRechazada = new JPanel(new BorderLayout(12, 0));
+            cardRechazada.setBackground(new Color(0xFEF2F2));
+            cardRechazada.setBorder(BorderFactory.createCompoundBorder(
+                    BorderFactory.createMatteBorder(1, 4, 1, 1, COLOR_ROJO),
+                    new EmptyBorder(16, 18, 16, 18)
+            ));
+            cardRechazada.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+            JLabel lblAviso = new JLabel("<html><body style='width: 440px; color:#991B1B;'>"
+                    + "<div style='font-size:13px; font-weight:bold; margin-bottom:6px;'>Solicitud rechazada (estado bloqueado)</div>"
+                    + "<div style='font-size:12px;'>Por regla de integridad de la base de datos, no se permite modificar el estado de una visita rechazada.<br><br>"
+                    + "Si deseas depurar este registro del historial, puedes eliminarlo desde el botón inferior.</div>"
+                    + "</body></html>");
+            cardRechazada.add(lblAviso, BorderLayout.CENTER);
+            cuerpo.add(cardRechazada);
+
+        } else if (!"Aceptada".equals(estadoActual) && !"Concluida".equals(estadoActual)) {
             JPanel cardDecision = new JPanel();
             cardDecision.setLayout(new BoxLayout(cardDecision, BoxLayout.Y_AXIS));
             cardDecision.setBackground(COLOR_TARJETA);
@@ -147,7 +161,6 @@ public class DialogoGestionVisita extends JDialog {
             cbEstado.setAlignmentX(Component.LEFT_ALIGNMENT);
             cbEstado.putClientProperty(FlatClientProperties.STYLE, "arc: 8");
 
-            // Panel de Transporte SIEMPRE visible
             JPanel panelTransporte = new JPanel();
             panelTransporte.setLayout(new BoxLayout(panelTransporte, BoxLayout.Y_AXIS));
             panelTransporte.setBackground(new Color(0xEFF6FF));
@@ -227,7 +240,7 @@ public class DialogoGestionVisita extends JDialog {
             JLabel lblAviso = new JLabel("<html><body style='width: 440px; color:#065F46;'>"
                     + "<div style='font-size:13px; font-weight:bold; margin-bottom:6px;'>Visita aprobada y en curso</div>"
                     + "<div style='font-size:12px;'>El transporte institucional ya fue asignado por Coordinación.<br><br>"
-                    + "Una vez que el docente haya subido el acuse firmado (y el sistema generado el Reporte General), puedes <b>concluir el expediente</b> y generar la Carta de Agradecimiento oficial.</div>"
+                    + "Una vez que el docente haya validado el acuse y el sistema haya generado el <b>Reporte General en PDF</b>, puedes <b>concluir el expediente</b>.</div>"
                     + "</body></html>");
             cardCurso.add(lblAviso, BorderLayout.CENTER);
             cuerpo.add(cardCurso);
@@ -243,7 +256,7 @@ public class DialogoGestionVisita extends JDialog {
 
             JLabel lblAviso = new JLabel("<html><body style='width: 440px; color:#1E3A8A;'>"
                     + "<div style='font-size:13px; font-weight:bold; margin-bottom:6px;'>Expediente concluido exitosamente</div>"
-                    + "<div style='font-size:12px;'>Toda la documentación, evidencias y carta de agradecimiento han sido generadas y archivadas en el sistema.</div>"
+                    + "<div style='font-size:12px;'>La visita ha sido cerrada y su Reporte General en PDF se encuentra disponible en la pestaña de Reportes / Evidencias.</div>"
                     + "</body></html>");
             cardConcluida.add(lblAviso, BorderLayout.CENTER);
             cuerpo.add(cardConcluida);
@@ -251,10 +264,24 @@ public class DialogoGestionVisita extends JDialog {
 
         add(cuerpo, BorderLayout.CENTER);
 
-        // Barra inferior de acciones
+        JPanel barraInferior = new JPanel(new BorderLayout());
+        barraInferior.setBackground(COLOR_TARJETA);
+        barraInferior.setBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, COLOR_BORDE_SUAVE));
+
+        JPanel panelIzq = new JPanel(new FlowLayout(FlowLayout.LEFT, 16, 12));
+        panelIzq.setOpaque(false);
+
+        JButton btnEliminar = new JButton("Eliminar Solicitud");
+        btnEliminar.setFont(new Font("SansSerif", Font.BOLD, 12));
+        btnEliminar.setForeground(new Color(0x991B1B));
+        btnEliminar.setBackground(new Color(0xFEF2F2));
+        btnEliminar.setCursor(new Cursor(Cursor.HAND_CURSOR));
+        btnEliminar.putClientProperty(FlatClientProperties.STYLE, "arc: 8; borderColor: #FECACA; borderWidth: 1; hoverBackground: #FEE2E2; margin: 7,14,7,14");
+        btnEliminar.addActionListener(e -> eliminarVisita());
+        panelIzq.add(btnEliminar);
+
         JPanel panelBotones = new JPanel(new FlowLayout(FlowLayout.RIGHT, 12, 12));
-        panelBotones.setBackground(COLOR_TARJETA);
-        panelBotones.setBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, COLOR_BORDE_SUAVE));
+        panelBotones.setOpaque(false);
 
         JButton btnCerrar = new JButton("Cerrar");
         btnCerrar.setFont(new Font("SansSerif", Font.BOLD, 12));
@@ -266,7 +293,7 @@ public class DialogoGestionVisita extends JDialog {
         panelBotones.add(btnCerrar);
 
         if ("Aceptada".equals(estadoActual)) {
-            btnGuardar = new JButton("Concluir y Generar Carta");
+            btnGuardar = new JButton("Concluir Expediente");
             btnGuardar.setBackground(COLOR_VERDE);
             btnGuardar.setForeground(Color.WHITE);
             btnGuardar.setFont(new Font("SansSerif", Font.BOLD, 12));
@@ -274,7 +301,7 @@ public class DialogoGestionVisita extends JDialog {
             btnGuardar.putClientProperty(FlatClientProperties.STYLE, "arc: 8; borderWidth: 0; margin: 7,18,7,18");
             btnGuardar.addActionListener(e -> concluirVisita());
             panelBotones.add(btnGuardar);
-        } else if (!"Concluida".equals(estadoActual)) {
+        } else if (!"Concluida".equals(estadoActual) && !"Rechazada".equals(estadoActual)) {
             btnGuardar = new JButton("Guardar Evaluación");
             btnGuardar.setBackground(COLOR_PRIMARIO_AZUL);
             btnGuardar.setForeground(Color.WHITE);
@@ -285,7 +312,9 @@ public class DialogoGestionVisita extends JDialog {
             panelBotones.add(btnGuardar);
         }
 
-        add(panelBotones, BorderLayout.SOUTH);
+        barraInferior.add(panelIzq, BorderLayout.WEST);
+        barraInferior.add(panelBotones, BorderLayout.EAST);
+        add(barraInferior, BorderLayout.SOUTH);
     }
 
     private JLabel crearPillEstado(String estado) {
@@ -333,11 +362,11 @@ public class DialogoGestionVisita extends JDialog {
         String resultado = visitaService.evaluarSolicitudConTransporte(idVisita, nuevoEstado, coordinador.getIdCoordinacion(), nombreChofer);
 
         if ("OK".equals(resultado)) {
-            JOptionPane.showMessageDialog(this, "Evaluación guardada.\nSi fue aceptada, el transporte quedó asignado.", "Éxito", JOptionPane.INFORMATION_MESSAGE);
+            JOptionPane.showMessageDialog(this, "Evaluación guardada correctamente.", "Éxito", JOptionPane.INFORMATION_MESSAGE);
             dispose();
             vistaPadre.cargarVisitasDesdeBD();
         } else {
-            JOptionPane.showMessageDialog(this, resultado, "Error", JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(this, resultado, "Validación de Base de Datos", JOptionPane.ERROR_MESSAGE);
         }
     }
 
@@ -346,11 +375,31 @@ public class DialogoGestionVisita extends JDialog {
             String res = visitaService.concluirVisitaYGenerarPDF(idVisita, coordinador.getIdCoordinacion());
 
             if ("OK".equals(res)) {
-                JOptionPane.showMessageDialog(this, "Visita concluida. Carta de Agradecimiento generada.", "Éxito", JOptionPane.INFORMATION_MESSAGE);
+                JOptionPane.showMessageDialog(this, "Visita concluida correctamente.", "Éxito", JOptionPane.INFORMATION_MESSAGE);
                 dispose();
                 vistaPadre.cargarVisitasDesdeBD();
             } else {
-                JOptionPane.showMessageDialog(this, res, "Error", JOptionPane.ERROR_MESSAGE);
+                JOptionPane.showMessageDialog(this, res, "Validación de Base de Datos", JOptionPane.ERROR_MESSAGE);
+            }
+        }
+    }
+
+    private void eliminarVisita() {
+        int confirm = JOptionPane.showConfirmDialog(
+                this,
+                "¿Deseas eliminar la solicitud V-" + idVisita + " (" + empresa + ")?",
+                "Confirmar Eliminación",
+                JOptionPane.YES_NO_OPTION,
+                JOptionPane.WARNING_MESSAGE
+        );
+        if (confirm == JOptionPane.YES_OPTION) {
+            String res = visitaService.eliminarVisita(idVisita);
+            if ("OK".equals(res)) {
+                JOptionPane.showMessageDialog(this, "Solicitud V-" + idVisita + " eliminada correctamente.", "Eliminada", JOptionPane.INFORMATION_MESSAGE);
+                dispose();
+                vistaPadre.cargarVisitasDesdeBD();
+            } else {
+                JOptionPane.showMessageDialog(this, res, "Operación Bloqueada por Trigger", JOptionPane.ERROR_MESSAGE);
             }
         }
     }

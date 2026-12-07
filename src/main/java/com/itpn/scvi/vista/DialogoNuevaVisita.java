@@ -29,7 +29,8 @@ public class DialogoNuevaVisita extends JDialog {
 
     private JComboBox<Empresa> cbEmpresas;
     private JComboBox<Materia> cbMaterias;
-    private JComboBox<String> cbCarrera;
+    private JComboBox<String> cbCarrera, cbGrupo;
+    private JComboBox<Integer> cbSemestre;
     private JTextField txtAcademia, txtFecha, txtHora;
     private JTextArea txtProposito;
     private JButton btnGuardar;
@@ -46,8 +47,8 @@ public class DialogoNuevaVisita extends JDialog {
         this.visitaService = new VisitaService();
         this.periodoService = new PeriodoService();
 
-        setSize(680, 690);
-        setMinimumSize(new Dimension(620, 620));
+        setSize(680, 760); // Aumenté un poco el alto para que quepa todo
+        setMinimumSize(new Dimension(620, 700));
         setLocationRelativeTo(padre);
         setLayout(new BorderLayout());
         getContentPane().setBackground(COLOR_FONDO_LIENZO);
@@ -57,13 +58,11 @@ public class DialogoNuevaVisita extends JDialog {
     }
 
     private void inicializarComponentes() {
-        // Cabecera institucional
         add(crearCabeceraDialogo(
                 "Registro de Nueva Solicitud de Visita",
                 "Completa la información académica, destino y horario propuesto"
         ), BorderLayout.NORTH);
 
-        // Cuerpo con tarjetas temáticas
         JPanel cuerpo = new JPanel();
         cuerpo.setLayout(new BoxLayout(cuerpo, BoxLayout.Y_AXIS));
         cuerpo.setBackground(COLOR_FONDO_LIENZO);
@@ -80,7 +79,7 @@ public class DialogoNuevaVisita extends JDialog {
         g1.gridwidth = 1; g1.gridy = 1; g1.gridx = 0;
         cardAcademica.add(crearLabel("Academia:"), g1);
         g1.gridx = 1;
-        cardAcademica.add(crearLabel("Carrera:"), g1);
+        cardAcademica.add(crearLabel("Carrera (Autocompletada):"), g1);
 
         g1.gridy = 2; g1.gridx = 0;
         txtAcademia = new JTextField(docente.getAcademia());
@@ -92,20 +91,36 @@ public class DialogoNuevaVisita extends JDialog {
         cardAcademica.add(txtAcademia, g1);
 
         g1.gridx = 1;
-        cbCarrera = new JComboBox<>(new String[]{
-                "Ingeniería en Sistemas Computacionales",
-                "Ingeniería Industrial",
-                "Ingeniería Mecatrónica",
-                "Licenciatura en Administración"
-        });
+        cbCarrera = new JComboBox<>(new String[]{"ISC", "IGE", "II", "IE", "CP", "IM"});
         cbCarrera.setPreferredSize(new Dimension(0, 36));
         cbCarrera.putClientProperty(FlatClientProperties.STYLE, "arc: 8");
+        cbCarrera.setEnabled(false); // BLOQUEADA
+        cbCarrera.setBackground(new Color(0xF8FAFC));
         cardAcademica.add(cbCarrera, g1);
 
-        g1.gridy = 3; g1.gridx = 0; g1.gridwidth = 2;
+        // Nuevos campos: Grupo y Semestre
+        g1.gridy = 3; g1.gridx = 0;
+        cardAcademica.add(crearLabel("Grupo:"), g1);
+        g1.gridx = 1;
+        cardAcademica.add(crearLabel("Semestre:"), g1);
+
+        g1.gridy = 4; g1.gridx = 0;
+        cbGrupo = new JComboBox<>(new String[]{"GM1", "GV1"});
+        cbGrupo.setPreferredSize(new Dimension(0, 36));
+        cbGrupo.putClientProperty(FlatClientProperties.STYLE, "arc: 8");
+        cardAcademica.add(cbGrupo, g1);
+
+        g1.gridx = 1;
+        cbSemestre = new JComboBox<>(new Integer[]{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12});
+        cbSemestre.setSelectedIndex(4); // Default 5
+        cbSemestre.setPreferredSize(new Dimension(0, 36));
+        cbSemestre.putClientProperty(FlatClientProperties.STYLE, "arc: 8");
+        cardAcademica.add(cbSemestre, g1);
+
+        g1.gridy = 5; g1.gridx = 0; g1.gridwidth = 2;
         cardAcademica.add(crearLabel("Materia vinculada:"), g1);
 
-        g1.gridy = 4;
+        g1.gridy = 6;
         cbMaterias = new JComboBox<>();
         cbMaterias.setPreferredSize(new Dimension(0, 36));
         cbMaterias.putClientProperty(FlatClientProperties.STYLE, "arc: 8");
@@ -216,6 +231,15 @@ public class DialogoNuevaVisita extends JDialog {
         add(panelBotones, BorderLayout.SOUTH);
     }
 
+    private void autocompletarCarrera() {
+        String academia = docente.getAcademia().toLowerCase();
+        if (academia.contains("sistemas")) cbCarrera.setSelectedItem("ISC");
+        else if (academia.contains("industrial")) cbCarrera.setSelectedItem("II");
+        else if (academia.contains("electrica")) cbCarrera.setSelectedItem("IE");
+        else if (academia.contains("economico")) cbCarrera.setSelectedItem("IGE");
+        else if (academia.contains("basicas")) cbCarrera.setSelectedItem("IM"); // O CB
+    }
+
     private JPanel crearCabeceraDialogo(String titulo, String subtitulo) {
         JPanel barra = new JPanel(new BorderLayout());
         barra.setBackground(COLOR_BARRA_OSCURA);
@@ -281,6 +305,8 @@ public class DialogoNuevaVisita extends JDialog {
     }
 
     private void cargarDatosCombos() {
+        autocompletarCarrera();
+
         List<Empresa> empresas = new com.itpn.scvi.dao.EmpresaDAO().obtenerTodas();
         for (Empresa e : empresas) {
             cbEmpresas.addItem(e);
@@ -338,6 +364,11 @@ public class DialogoNuevaVisita extends JDialog {
             v.setIdEmpresa(empSeleccionada.getIdEmpresa());
             v.setIdMateria(matSeleccionada.getIdMateria());
             v.setIdPeriodo(periodoActivo.getIdPeriodo());
+
+            // Nuevos datos capturados
+            v.setCarrera(String.valueOf(cbCarrera.getSelectedItem()));
+            v.setGrupo(String.valueOf(cbGrupo.getSelectedItem()));
+            v.setSemestre((Integer) cbSemestre.getSelectedItem());
 
             boolean exito = visitaService.registrarNuevaVisita(v);
 

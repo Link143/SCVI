@@ -51,22 +51,23 @@ public class EmpresaDAO {
         }
     }
 
-    // NUEVO MÉTODO: Implementando sp_BuscarEmpresa
     public Empresa buscarEmpresaPorId(int idEmpresa) {
         Empresa emp = null;
         String sql = "{call sp_BuscarEmpresa (?)}";
         try (Connection conn = ConexionDB.getConexion();
              CallableStatement cstmt = conn.prepareCall(sql)) {
             cstmt.setInt(1, idEmpresa);
-            try (ResultSet rs = cstmt.executeQuery()) {
-                if (rs.next()) {
-                    emp = new Empresa();
-                    emp.setIdEmpresa(rs.getInt("idEmpresa"));
-                    emp.setNombre(rs.getString("nombre"));
-                    emp.setCalle(rs.getString("calle"));
-                    emp.setColonia(rs.getString("colonia"));
-                    emp.setNumeroExt(rs.getString("numeroExt"));
-                    emp.setCorreo(rs.getString("correo_electronico"));
+            if (cstmt.execute()) {
+                try (ResultSet rs = cstmt.getResultSet()) {
+                    if (rs != null && rs.next()) {
+                        emp = new Empresa();
+                        emp.setIdEmpresa(rs.getInt("idEmpresa"));
+                        emp.setNombre(rs.getString("nombre"));
+                        emp.setCalle(rs.getString("calle"));
+                        emp.setColonia(rs.getString("colonia"));
+                        emp.setNumeroExt(rs.getString("numeroExt"));
+                        emp.setCorreo(rs.getString("correo_electronico"));
+                    }
                 }
             }
         } catch (SQLException e) {

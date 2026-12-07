@@ -2,7 +2,7 @@ package com.itpn.scvi.vista;
 
 import com.formdev.flatlaf.FlatClientProperties;
 import com.itpn.scvi.dao.EmpresaDAO;
-import com.itpn.scvi.dao.VisitaDAO;
+import com.itpn.scvi.dao.UsuarioDAO;
 import com.itpn.scvi.modelo.Coordinacion;
 import com.itpn.scvi.modelo.Empresa;
 import com.itpn.scvi.modelo.Periodo;
@@ -56,6 +56,7 @@ public class VistaCoordinador extends JFrame {
     private final List<JButton> botonesFiltroEstado = new ArrayList<>();
     private final PeriodoService periodoService;
     private final EmpresaDAO empresaDAO;
+    private final UsuarioDAO usuarioDAO;
     private final VisitaService visitaService;
 
     private CardLayout cardLayout;
@@ -74,14 +75,27 @@ public class VistaCoordinador extends JFrame {
     private JTable tablaPeriodos;
     private DefaultTableModel modeloPeriodos;
     private JTextField txtFechaInicio, txtFechaFin;
+    private JButton btnActualizarPeriodo;
 
     // Componentes Página 3 (Empresas)
     private JTable tablaEmpresas;
     private DefaultTableModel modeloEmpresas;
     private TableRowSorter<DefaultTableModel> sorterEmpresas;
     private JTextField txtBuscarEmpresas;
+    private JTextField txtBuscarEmpresaId;
 
-    // Componentes Página 4 (Reportes)
+    // Componentes Página 4 (Alumnos - sp_RegistrarAlumno)
+    private JTable tablaAlumnos;
+    private DefaultTableModel modeloAlumnos;
+    private TableRowSorter<DefaultTableModel> sorterAlumnos;
+    private JTextField txtBuscarAlumnos;
+    private JTextField txtAlumnoNoControl, txtAlumnoNombres, txtAlumnoApellidoP, txtAlumnoApellidoM;
+    private JPasswordField txtAlumnoContrasena;
+    private JTextField txtAlumnoNss, txtAlumnoGrupo;
+    private JComboBox<String> cmbAlumnoCarrera;
+    private JComboBox<Integer> cmbAlumnoSemestre;
+
+    // Componentes Página 5 (Reportes)
     private JTable tablaReportes;
     private DefaultTableModel modeloReportes;
 
@@ -89,6 +103,7 @@ public class VistaCoordinador extends JFrame {
         this.coordinador = coordinador;
         this.periodoService = new PeriodoService();
         this.empresaDAO = new EmpresaDAO();
+        this.usuarioDAO = new UsuarioDAO();
         this.visitaService = new VisitaService();
         configurarVentana();
         inicializarComponentes();
@@ -113,7 +128,8 @@ public class VistaCoordinador extends JFrame {
         panelContenido.add(crearPaginaSolicitudes(), "SOLICITUDES");
         panelContenido.add(crearPaginaPeriodos(), "PERIODOS");
         panelContenido.add(crearPaginaEmpresas(), "EMPRESAS");
-        panelContenido.add(crearPaginaReportes(), "REPORTES"); // NUEVA PÁGINA
+        panelContenido.add(crearPaginaAlumnos(), "ALUMNOS");
+        panelContenido.add(crearPaginaReportes(), "REPORTES");
 
         add(panelContenido, BorderLayout.CENTER);
     }
@@ -159,7 +175,14 @@ public class VistaCoordinador extends JFrame {
             cargarEmpresas();
         });
 
-        JButton btnNavReportes = crearBotonNav("Reportes / Evidencias", false); // NUEVO BOTÓN
+        JButton btnNavAlumnos = crearBotonNav("Alumnos", false);
+        btnNavAlumnos.addActionListener(e -> {
+            marcarPestanaActiva(btnNavAlumnos);
+            cardLayout.show(panelContenido, "ALUMNOS");
+            cargarAlumnos();
+        });
+
+        JButton btnNavReportes = crearBotonNav("Reportes / Evidencias", false);
         btnNavReportes.addActionListener(e -> {
             marcarPestanaActiva(btnNavReportes);
             cardLayout.show(panelContenido, "REPORTES");
@@ -169,11 +192,13 @@ public class VistaCoordinador extends JFrame {
         botonesNav.add(btnNavSolicitudes);
         botonesNav.add(btnNavPeriodos);
         botonesNav.add(btnNavEmpresas);
+        botonesNav.add(btnNavAlumnos);
         botonesNav.add(btnNavReportes);
 
         izquierda.add(btnNavSolicitudes);
         izquierda.add(btnNavPeriodos);
         izquierda.add(btnNavEmpresas);
+        izquierda.add(btnNavAlumnos);
         izquierda.add(btnNavReportes);
 
         JPanel derecha = new JPanel(new FlowLayout(FlowLayout.RIGHT, 12, 11));
@@ -216,9 +241,8 @@ public class VistaCoordinador extends JFrame {
     }
 
     // =========================================================================
-    // PÁGINA 1: SOLICITUDES
+    // PÁGINA 1: SOLICITUDES (sp_ListarVisitas + sp_ContarVisitas)
     // =========================================================================
-    // (Se mantiene exactamente igual que en tu código original)
     private JPanel crearPaginaSolicitudes() {
         JPanel panelPrincipal = new JPanel(new BorderLayout(0, 18));
         panelPrincipal.setBackground(COLOR_FONDO_LIENZO);
@@ -456,7 +480,7 @@ public class VistaCoordinador extends JFrame {
     }
 
     // =========================================================================
-    // PÁGINA 2: PERIODOS
+    // PÁGINA 2: PERIODOS (Alta + sp_ActualizarFechaVisita)
     // =========================================================================
     private JPanel crearPaginaPeriodos() {
         JPanel panel = new JPanel(new BorderLayout(0, 18));
@@ -491,12 +515,12 @@ public class VistaCoordinador extends JFrame {
         tarjetaForm.setLayout(new BoxLayout(tarjetaForm, BoxLayout.Y_AXIS));
         tarjetaForm.setBorder(new EmptyBorder(22, 24, 22, 24));
 
-        JLabel lblFormTitulo = new JLabel("Nuevo Periodo");
+        JLabel lblFormTitulo = new JLabel("Configurar Periodo");
         lblFormTitulo.setFont(new Font("SansSerif", Font.BOLD, 16));
         lblFormTitulo.setForeground(COLOR_TEXTO_OSCURO);
         lblFormTitulo.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        JLabel lblFormDesc = new JLabel("<html><body style='width:225px;'>Ingresa el rango en formato <b>YYYY-MM-DD</b>. Al guardarlo quedará habilitado de inmediato.</body></html>");
+        JLabel lblFormDesc = new JLabel("<html><body style='width:225px;'>Ingresa el rango en formato <b>YYYY-MM-DD</b> para crear uno nuevo, o selecciona una fila de la tabla para modificar sus fechas.</body></html>");
         lblFormDesc.setFont(new Font("SansSerif", Font.PLAIN, 12));
         lblFormDesc.setForeground(COLOR_TEXTO_SECUND);
         lblFormDesc.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -536,6 +560,18 @@ public class VistaCoordinador extends JFrame {
         btnGuardar.putClientProperty(FlatClientProperties.STYLE, "arc: 8; borderWidth: 0");
         btnGuardar.addActionListener(e -> guardarPeriodo());
 
+        btnActualizarPeriodo = new JButton("Actualizar Periodo Seleccionado");
+        btnActualizarPeriodo.setBackground(new Color(0xF8FAFC));
+        btnActualizarPeriodo.setForeground(COLOR_PRIMARIO_AZUL);
+        btnActualizarPeriodo.setFont(new Font("SansSerif", Font.BOLD, 12));
+        btnActualizarPeriodo.setFocusPainted(false);
+        btnActualizarPeriodo.setCursor(new Cursor(Cursor.HAND_CURSOR));
+        btnActualizarPeriodo.setAlignmentX(Component.LEFT_ALIGNMENT);
+        btnActualizarPeriodo.setMaximumSize(new Dimension(Integer.MAX_VALUE, 38));
+        btnActualizarPeriodo.setEnabled(false);
+        btnActualizarPeriodo.putClientProperty(FlatClientProperties.STYLE, "arc: 8; borderColor: #1B396A; borderWidth: 1; hoverBackground: #EFF6FF");
+        btnActualizarPeriodo.addActionListener(e -> actualizarPeriodoSeleccionado());
+
         tarjetaForm.add(lblFormTitulo);
         tarjetaForm.add(Box.createVerticalStrut(4));
         tarjetaForm.add(lblFormDesc);
@@ -549,6 +585,8 @@ public class VistaCoordinador extends JFrame {
         tarjetaForm.add(txtFechaFin);
         tarjetaForm.add(Box.createVerticalStrut(20));
         tarjetaForm.add(btnGuardar);
+        tarjetaForm.add(Box.createVerticalStrut(10));
+        tarjetaForm.add(btnActualizarPeriodo);
 
         colIzq.add(tarjetaForm, BorderLayout.NORTH);
 
@@ -556,7 +594,7 @@ public class VistaCoordinador extends JFrame {
         tarjetaTabla.setLayout(new BorderLayout(0, 12));
         tarjetaTabla.setBorder(new EmptyBorder(18, 22, 18, 22));
 
-        JLabel lblHistorial = new JLabel("Historial de Periodos");
+        JLabel lblHistorial = new JLabel("Historial de Periodos (Selecciona uno para editar fechas)");
         lblHistorial.setFont(new Font("SansSerif", Font.BOLD, 16));
         lblHistorial.setForeground(COLOR_TEXTO_OSCURO);
         tarjetaTabla.add(lblHistorial, BorderLayout.NORTH);
@@ -566,12 +604,26 @@ public class VistaCoordinador extends JFrame {
             public boolean isCellEditable(int r, int c) { return false; }
         };
         tablaPeriodos = new JTable(modeloPeriodos);
+        tablaPeriodos.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         tablaPeriodos.setRowHeight(44);
         tablaPeriodos.setFont(new Font("SansSerif", Font.PLAIN, 13));
         tablaPeriodos.setShowVerticalLines(false);
         tablaPeriodos.setShowHorizontalLines(true);
         tablaPeriodos.setGridColor(new Color(0xEEF2F6));
         tablaPeriodos.setFillsViewportHeight(true);
+
+        tablaPeriodos.getSelectionModel().addListSelectionListener(e -> {
+            if (!e.getValueIsAdjusting()) {
+                int fila = tablaPeriodos.getSelectedRow();
+                if (fila != -1) {
+                    txtFechaInicio.setText(String.valueOf(modeloPeriodos.getValueAt(fila, 1)));
+                    txtFechaFin.setText(String.valueOf(modeloPeriodos.getValueAt(fila, 2)));
+                    btnActualizarPeriodo.setEnabled(true);
+                } else {
+                    btnActualizarPeriodo.setEnabled(false);
+                }
+            }
+        });
 
         configurarEstiloTabla(tablaPeriodos, new int[]{
                 SwingConstants.CENTER, SwingConstants.CENTER, SwingConstants.CENTER, SwingConstants.CENTER
@@ -590,7 +642,7 @@ public class VistaCoordinador extends JFrame {
     }
 
     // =========================================================================
-    // PÁGINA 3: EMPRESAS
+    // PÁGINA 3: EMPRESAS (Catálogo + sp_BuscarEmpresa)
     // =========================================================================
     private JPanel crearPaginaEmpresas() {
         JPanel panel = new JPanel(new BorderLayout(0, 18));
@@ -640,9 +692,28 @@ public class VistaCoordinador extends JFrame {
         lblLista.setFont(new Font("SansSerif", Font.BOLD, 16));
         lblLista.setForeground(COLOR_TEXTO_OSCURO);
 
+        JPanel zonaBusqueda = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        zonaBusqueda.setOpaque(false);
+
+        txtBuscarEmpresaId = new JTextField();
+        txtBuscarEmpresaId.setPreferredSize(new Dimension(120, 35));
+        txtBuscarEmpresaId.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "ID Empresa...");
+        txtBuscarEmpresaId.putClientProperty(FlatClientProperties.STYLE, "arc: 8; focusWidth: 1; focusedBorderColor: #1B396A");
+        txtBuscarEmpresaId.addActionListener(e -> buscarEmpresaPorIdSP());
+
+        JButton btnBuscarId = new JButton("Buscar ID");
+        btnBuscarId.setPreferredSize(new Dimension(95, 35));
+        btnBuscarId.setBackground(new Color(0xF8FAFC));
+        btnBuscarId.setForeground(COLOR_PRIMARIO_AZUL);
+        btnBuscarId.setFont(new Font("SansSerif", Font.BOLD, 12));
+        btnBuscarId.setFocusPainted(false);
+        btnBuscarId.setCursor(new Cursor(Cursor.HAND_CURSOR));
+        btnBuscarId.putClientProperty(FlatClientProperties.STYLE, "arc: 8; borderColor: #1B396A; borderWidth: 1; hoverBackground: #EFF6FF");
+        btnBuscarId.addActionListener(e -> buscarEmpresaPorIdSP());
+
         txtBuscarEmpresas = new JTextField();
-        txtBuscarEmpresas.setPreferredSize(new Dimension(260, 35));
-        txtBuscarEmpresas.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "Buscar empresa, colonia o correo...");
+        txtBuscarEmpresas.setPreferredSize(new Dimension(240, 35));
+        txtBuscarEmpresas.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "Filtrar por nombre, colonia o correo...");
         txtBuscarEmpresas.putClientProperty(FlatClientProperties.TEXT_FIELD_LEADING_ICON, crearIconoLupa());
         txtBuscarEmpresas.putClientProperty(FlatClientProperties.STYLE, "arc: 8; focusWidth: 1; focusedBorderColor: #1B396A");
         txtBuscarEmpresas.getDocument().addDocumentListener(new DocumentListener() {
@@ -651,8 +722,12 @@ public class VistaCoordinador extends JFrame {
             public void changedUpdate(DocumentEvent e) { filtrarEmpresas(); }
         });
 
+        zonaBusqueda.add(txtBuscarEmpresaId);
+        zonaBusqueda.add(btnBuscarId);
+        zonaBusqueda.add(txtBuscarEmpresas);
+
         barraTabla.add(lblLista, BorderLayout.WEST);
-        barraTabla.add(txtBuscarEmpresas, BorderLayout.EAST);
+        barraTabla.add(zonaBusqueda, BorderLayout.EAST);
         tarjeta.add(barraTabla, BorderLayout.NORTH);
 
         String[] cols = {"ID", "Nombre Empresa", "Calle", "Núm. Ext", "Colonia", "Correo"};
@@ -690,7 +765,237 @@ public class VistaCoordinador extends JFrame {
     }
 
     // =========================================================================
-    // PÁGINA 4: REPORTES Y EVIDENCIAS
+    // PÁGINA 4: ALUMNOS (sp_RegistrarAlumno + vista_alumno)
+    // =========================================================================
+    private JPanel crearPaginaAlumnos() {
+        JPanel panel = new JPanel(new BorderLayout(0, 18));
+        panel.setBackground(COLOR_FONDO_LIENZO);
+        panel.setBorder(new EmptyBorder(22, 28, 24, 28));
+
+        JPanel header = new JPanel();
+        header.setLayout(new BoxLayout(header, BoxLayout.Y_AXIS));
+        header.setOpaque(false);
+
+        JLabel lblTitulo = new JLabel("Padrón y Registro de Alumnos");
+        lblTitulo.setFont(new Font("SansSerif", Font.BOLD, 22));
+        lblTitulo.setForeground(COLOR_TEXTO_OSCURO);
+
+        JLabel lblSub = new JLabel("Alta de estudiantes en el sistema institucional mediante su número de control y NSS");
+        lblSub.setFont(new Font("SansSerif", Font.PLAIN, 13));
+        lblSub.setForeground(COLOR_TEXTO_SECUND);
+
+        header.add(lblTitulo);
+        header.add(Box.createVerticalStrut(3));
+        header.add(lblSub);
+        panel.add(header, BorderLayout.NORTH);
+
+        JPanel cuerpo = new JPanel(new BorderLayout(18, 0));
+        cuerpo.setOpaque(false);
+
+        JPanel colIzq = new JPanel(new BorderLayout());
+        colIzq.setOpaque(false);
+        colIzq.setPreferredSize(new Dimension(380, 0));
+
+        TarjetaRedondeada tarjetaForm = new TarjetaRedondeada(12);
+        tarjetaForm.setLayout(new BoxLayout(tarjetaForm, BoxLayout.Y_AXIS));
+        tarjetaForm.setBorder(new EmptyBorder(18, 22, 18, 22));
+
+        JLabel lblFormTitulo = new JLabel("Registrar Alumno");
+        lblFormTitulo.setFont(new Font("SansSerif", Font.BOLD, 16));
+        lblFormTitulo.setForeground(COLOR_TEXTO_OSCURO);
+        lblFormTitulo.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+        txtAlumnoNoControl = crearCampoFormulario("Ej. 24430031");
+        txtAlumnoNombres = crearCampoFormulario("Nombre(s)");
+        txtAlumnoApellidoP = crearCampoFormulario("Apellido Paterno");
+        txtAlumnoApellidoM = crearCampoFormulario("Apellido Materno (opcional)");
+
+        txtAlumnoContrasena = new JPasswordField();
+        txtAlumnoContrasena.setMaximumSize(new Dimension(Integer.MAX_VALUE, 34));
+        txtAlumnoContrasena.setPreferredSize(new Dimension(0, 34));
+        txtAlumnoContrasena.setAlignmentX(Component.LEFT_ALIGNMENT);
+        txtAlumnoContrasena.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "Contraseña de acceso");
+        txtAlumnoContrasena.putClientProperty(FlatClientProperties.STYLE, "arc: 8; focusWidth: 1; focusedBorderColor: #1B396A");
+
+        txtAlumnoNss = crearCampoFormulario("11 dígitos numéricos");
+
+        cmbAlumnoCarrera = new JComboBox<>(new String[]{"ISC", "IGE", "II", "IE", "CP", "IM"});
+        cmbAlumnoCarrera.setMaximumSize(new Dimension(Integer.MAX_VALUE, 34));
+        cmbAlumnoCarrera.setPreferredSize(new Dimension(0, 34));
+        cmbAlumnoCarrera.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+        txtAlumnoGrupo = crearCampoFormulario("Ej. GM1 o 5A");
+
+        Integer[] semestres = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12};
+        cmbAlumnoSemestre = new JComboBox<>(semestres);
+        cmbAlumnoSemestre.setSelectedIndex(4);
+        cmbAlumnoSemestre.setMaximumSize(new Dimension(Integer.MAX_VALUE, 34));
+        cmbAlumnoSemestre.setPreferredSize(new Dimension(0, 34));
+        cmbAlumnoSemestre.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+        JButton btnRegistrarAlumno = new JButton("Registrar Alumno");
+        btnRegistrarAlumno.setBackground(COLOR_PRIMARIO_AZUL);
+        btnRegistrarAlumno.setForeground(Color.WHITE);
+        btnRegistrarAlumno.setFont(new Font("SansSerif", Font.BOLD, 13));
+        btnRegistrarAlumno.setFocusPainted(false);
+        btnRegistrarAlumno.setCursor(new Cursor(Cursor.HAND_CURSOR));
+        btnRegistrarAlumno.setAlignmentX(Component.LEFT_ALIGNMENT);
+        btnRegistrarAlumno.setMaximumSize(new Dimension(Integer.MAX_VALUE, 38));
+        btnRegistrarAlumno.putClientProperty(FlatClientProperties.STYLE, "arc: 8; borderWidth: 0");
+        btnRegistrarAlumno.addActionListener(e -> registrarNuevoAlumno());
+
+        tarjetaForm.add(lblFormTitulo);
+        tarjetaForm.add(Box.createVerticalStrut(10));
+        tarjetaForm.add(crearEtiquetaCampo("Número de Control (ID Usuario)"));
+        tarjetaForm.add(txtAlumnoNoControl);
+        tarjetaForm.add(Box.createVerticalStrut(8));
+        tarjetaForm.add(crearEtiquetaCampo("Nombre(s)"));
+        tarjetaForm.add(txtAlumnoNombres);
+        tarjetaForm.add(Box.createVerticalStrut(8));
+
+        JPanel filaApellidos = new JPanel(new GridLayout(1, 2, 8, 0));
+        filaApellidos.setOpaque(false);
+        filaApellidos.setMaximumSize(new Dimension(Integer.MAX_VALUE, 54));
+        filaApellidos.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+        JPanel pApP = new JPanel();
+        pApP.setLayout(new BoxLayout(pApP, BoxLayout.Y_AXIS));
+        pApP.setOpaque(false);
+        pApP.add(crearEtiquetaCampo("Apellido Paterno"));
+        pApP.add(txtAlumnoApellidoP);
+
+        JPanel pApM = new JPanel();
+        pApM.setLayout(new BoxLayout(pApM, BoxLayout.Y_AXIS));
+        pApM.setOpaque(false);
+        pApM.add(crearEtiquetaCampo("Apellido Materno"));
+        pApM.add(txtAlumnoApellidoM);
+
+        filaApellidos.add(pApP);
+        filaApellidos.add(pApM);
+        tarjetaForm.add(filaApellidos);
+        tarjetaForm.add(Box.createVerticalStrut(8));
+
+        tarjetaForm.add(crearEtiquetaCampo("Contraseña"));
+        tarjetaForm.add(txtAlumnoContrasena);
+        tarjetaForm.add(Box.createVerticalStrut(8));
+        tarjetaForm.add(crearEtiquetaCampo("NSS (11 dígitos)"));
+        tarjetaForm.add(txtAlumnoNss);
+        tarjetaForm.add(Box.createVerticalStrut(8));
+
+        JPanel filaAcademica = new JPanel(new GridLayout(1, 3, 8, 0));
+        filaAcademica.setOpaque(false);
+        filaAcademica.setMaximumSize(new Dimension(Integer.MAX_VALUE, 54));
+        filaAcademica.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+        JPanel pCar = new JPanel();
+        pCar.setLayout(new BoxLayout(pCar, BoxLayout.Y_AXIS));
+        pCar.setOpaque(false);
+        pCar.add(crearEtiquetaCampo("Carrera"));
+        pCar.add(cmbAlumnoCarrera);
+
+        JPanel pGrp = new JPanel();
+        pGrp.setLayout(new BoxLayout(pGrp, BoxLayout.Y_AXIS));
+        pGrp.setOpaque(false);
+        pGrp.add(crearEtiquetaCampo("Grupo"));
+        pGrp.add(txtAlumnoGrupo);
+
+        JPanel pSem = new JPanel();
+        pSem.setLayout(new BoxLayout(pSem, BoxLayout.Y_AXIS));
+        pSem.setOpaque(false);
+        pSem.add(crearEtiquetaCampo("Semestre"));
+        pSem.add(cmbAlumnoSemestre);
+
+        filaAcademica.add(pCar);
+        filaAcademica.add(pGrp);
+        filaAcademica.add(pSem);
+        tarjetaForm.add(filaAcademica);
+        tarjetaForm.add(Box.createVerticalStrut(14));
+        tarjetaForm.add(btnRegistrarAlumno);
+
+        colIzq.add(tarjetaForm, BorderLayout.NORTH);
+
+        TarjetaRedondeada tarjetaTabla = new TarjetaRedondeada(12);
+        tarjetaTabla.setLayout(new BorderLayout(0, 12));
+        tarjetaTabla.setBorder(new EmptyBorder(18, 22, 18, 22));
+
+        JPanel barraTabla = new JPanel(new BorderLayout());
+        barraTabla.setOpaque(false);
+        JLabel lblLista = new JLabel("Alumnos Registrados");
+        lblLista.setFont(new Font("SansSerif", Font.BOLD, 16));
+        lblLista.setForeground(COLOR_TEXTO_OSCURO);
+
+        txtBuscarAlumnos = new JTextField();
+        txtBuscarAlumnos.setPreferredSize(new Dimension(250, 35));
+        txtBuscarAlumnos.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "Buscar matrícula, nombre o carrera...");
+        txtBuscarAlumnos.putClientProperty(FlatClientProperties.TEXT_FIELD_LEADING_ICON, crearIconoLupa());
+        txtBuscarAlumnos.putClientProperty(FlatClientProperties.STYLE, "arc: 8; focusWidth: 1; focusedBorderColor: #1B396A");
+        txtBuscarAlumnos.getDocument().addDocumentListener(new DocumentListener() {
+            public void insertUpdate(DocumentEvent e) { filtrarAlumnos(); }
+            public void removeUpdate(DocumentEvent e) { filtrarAlumnos(); }
+            public void changedUpdate(DocumentEvent e) { filtrarAlumnos(); }
+        });
+
+        barraTabla.add(lblLista, BorderLayout.WEST);
+        barraTabla.add(txtBuscarAlumnos, BorderLayout.EAST);
+        tarjetaTabla.add(barraTabla, BorderLayout.NORTH);
+
+        String[] cols = {"No. Control", "Nombre Completo", "NSS", "Carrera", "Grupo", "Semestre"};
+        modeloAlumnos = new DefaultTableModel(new Object[0][0], cols) {
+            public boolean isCellEditable(int r, int c) { return false; }
+        };
+        tablaAlumnos = new JTable(modeloAlumnos);
+        sorterAlumnos = new TableRowSorter<>(modeloAlumnos);
+        tablaAlumnos.setRowSorter(sorterAlumnos);
+        tablaAlumnos.setRowHeight(42);
+        tablaAlumnos.setFont(new Font("SansSerif", Font.PLAIN, 13));
+        tablaAlumnos.setShowVerticalLines(false);
+        tablaAlumnos.setShowHorizontalLines(true);
+        tablaAlumnos.setGridColor(new Color(0xEEF2F6));
+        tablaAlumnos.setFillsViewportHeight(true);
+
+        configurarEstiloTabla(tablaAlumnos, new int[]{
+                SwingConstants.CENTER, SwingConstants.LEFT, SwingConstants.CENTER,
+                SwingConstants.CENTER, SwingConstants.CENTER, SwingConstants.CENTER
+        });
+
+        tablaAlumnos.getColumnModel().getColumn(0).setPreferredWidth(100);
+        tablaAlumnos.getColumnModel().getColumn(1).setPreferredWidth(230);
+        tablaAlumnos.getColumnModel().getColumn(2).setPreferredWidth(120);
+        tablaAlumnos.getColumnModel().getColumn(3).setPreferredWidth(75);
+        tablaAlumnos.getColumnModel().getColumn(4).setPreferredWidth(75);
+        tablaAlumnos.getColumnModel().getColumn(5).setPreferredWidth(80);
+
+        JScrollPane scroll = new JScrollPane(tablaAlumnos);
+        scroll.setBorder(BorderFactory.createLineBorder(COLOR_BORDE_SUAVE, 1));
+        scroll.getViewport().setBackground(COLOR_TARJETA);
+        tarjetaTabla.add(scroll, BorderLayout.CENTER);
+
+        cuerpo.add(colIzq, BorderLayout.WEST);
+        cuerpo.add(tarjetaTabla, BorderLayout.CENTER);
+        panel.add(cuerpo, BorderLayout.CENTER);
+        return panel;
+    }
+
+    private JLabel crearEtiquetaCampo(String texto) {
+        JLabel lbl = new JLabel(texto);
+        lbl.setFont(new Font("SansSerif", Font.BOLD, 11));
+        lbl.setForeground(new Color(0x334155));
+        lbl.setAlignmentX(Component.LEFT_ALIGNMENT);
+        return lbl;
+    }
+
+    private JTextField crearCampoFormulario(String placeholder) {
+        JTextField txt = new JTextField();
+        txt.setMaximumSize(new Dimension(Integer.MAX_VALUE, 34));
+        txt.setPreferredSize(new Dimension(0, 34));
+        txt.setAlignmentX(Component.LEFT_ALIGNMENT);
+        txt.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, placeholder);
+        txt.putClientProperty(FlatClientProperties.STYLE, "arc: 8; focusWidth: 1; focusedBorderColor: #1B396A");
+        return txt;
+    }
+
+    // =========================================================================
+    // PÁGINA 5: REPORTES Y EVIDENCIAS
     // =========================================================================
     private JPanel crearPaginaReportes() {
         JPanel panel = new JPanel(new BorderLayout(0, 18));
@@ -704,11 +1009,11 @@ public class VistaCoordinador extends JFrame {
         textos.setLayout(new BoxLayout(textos, BoxLayout.Y_AXIS));
         textos.setOpaque(false);
 
-        JLabel lblTitulo = new JLabel("Repositorio de Reportes y Evidencias");
+        JLabel lblTitulo = new JLabel("Repositorio de Reportes Finales");
         lblTitulo.setFont(new Font("SansSerif", Font.BOLD, 22));
         lblTitulo.setForeground(COLOR_TEXTO_OSCURO);
 
-        JLabel lblSub = new JLabel("Historial documental de visitas concluidas. Haz doble clic en un documento para abrirlo.");
+        JLabel lblSub = new JLabel("Historial de visitas concluidas. Haz doble clic sobre la columna del Reporte General para abrir el PDF.");
         lblSub.setFont(new Font("SansSerif", Font.PLAIN, 13));
         lblSub.setForeground(COLOR_TEXTO_SECUND);
 
@@ -722,7 +1027,7 @@ public class VistaCoordinador extends JFrame {
         tarjeta.setLayout(new BorderLayout(0, 14));
         tarjeta.setBorder(new EmptyBorder(18, 22, 18, 22));
 
-        String[] cols = {"ID Visita", "Empresa", "Docente", "Fecha", "Carta Pres.", "Carta Agrad.", "Reporte Gral.", "Acuse Firmado"};
+        String[] cols = {"ID Visita", "Empresa", "Docente", "Fecha", "Reporte General (PDF)"};
         modeloReportes = new DefaultTableModel(new Object[0][0], cols) {
             public boolean isCellEditable(int r, int c) { return false; }
         };
@@ -735,31 +1040,36 @@ public class VistaCoordinador extends JFrame {
         tablaReportes.setFillsViewportHeight(true);
 
         configurarEstiloTabla(tablaReportes, new int[]{
-                SwingConstants.CENTER, SwingConstants.LEFT, SwingConstants.LEFT, SwingConstants.CENTER,
-                SwingConstants.CENTER, SwingConstants.CENTER, SwingConstants.CENTER, SwingConstants.CENTER
+                SwingConstants.CENTER, SwingConstants.LEFT, SwingConstants.LEFT, SwingConstants.CENTER, SwingConstants.LEFT
         });
 
-        // Doble clic para abrir PDFs
+        tablaReportes.getColumnModel().getColumn(0).setPreferredWidth(85);
+        tablaReportes.getColumnModel().getColumn(1).setPreferredWidth(210);
+        tablaReportes.getColumnModel().getColumn(2).setPreferredWidth(190);
+        tablaReportes.getColumnModel().getColumn(3).setPreferredWidth(110);
+        tablaReportes.getColumnModel().getColumn(4).setPreferredWidth(360);
+
         tablaReportes.addMouseListener(new MouseAdapter() {
             public void mouseClicked(MouseEvent e) {
                 if (e.getClickCount() == 2) {
                     int row = tablaReportes.getSelectedRow();
                     int col = tablaReportes.getSelectedColumn();
-                    if (row != -1 && col >= 4 && col <= 7) {
-                        String path = (String) modeloReportes.getValueAt(row, col);
+                    if (row != -1 && col == 4) {
+                        Object val = modeloReportes.getValueAt(row, 4);
+                        String path = val != null ? val.toString() : null;
                         if (path != null && !path.isEmpty()) {
                             try {
                                 File file = new File(path);
                                 if (file.exists()) {
                                     Desktop.getDesktop().open(file);
                                 } else {
-                                    JOptionPane.showMessageDialog(null, "El archivo no se encuentra en la ruta especificada.", "Error", JOptionPane.ERROR_MESSAGE);
+                                    JOptionPane.showMessageDialog(null, "El archivo PDF no se encuentra en la ruta especificada.", "Error", JOptionPane.ERROR_MESSAGE);
                                 }
                             } catch (Exception ex) {
                                 JOptionPane.showMessageDialog(null, "No se pudo abrir el PDF:\n" + ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
                             }
                         } else {
-                            JOptionPane.showMessageDialog(null, "No hay archivo adjunto para esta columna.", "Información", JOptionPane.INFORMATION_MESSAGE);
+                            JOptionPane.showMessageDialog(null, "Esta visita no tiene un Reporte General generado.", "Información", JOptionPane.INFORMATION_MESSAGE);
                         }
                     }
                 }
@@ -773,6 +1083,7 @@ public class VistaCoordinador extends JFrame {
         panel.add(tarjeta, BorderLayout.CENTER);
         return panel;
     }
+
 
     // =========================================================================
     // UTILIDADES
@@ -861,26 +1172,26 @@ public class VistaCoordinador extends JFrame {
     }
 
     // =========================================================================
-    // MÉTODOS LÓGICOS
+    // MÉTODOS LÓGICOS (CONECTADOS A LOS 7 SPs)
     // =========================================================================
     public void cargarVisitasDesdeBD() {
         modeloVisitas.setRowCount(0);
-        VisitaDAO dao = new VisitaDAO();
-        for (Object[] fila : dao.obtenerTodasLasVisitas()) {
+        // Consume sp_ListarVisitas
+        for (Object[] fila : visitaService.obtenerTodasLasVisitas()) {
             modeloVisitas.addRow(fila);
         }
         actualizarKPIs();
     }
 
     private void actualizarKPIs() {
-        int total = modeloVisitas.getRowCount();
-        int p = 0, a = 0, c = 0;
-        for (int i = 0; i < total; i++) {
-            String est = String.valueOf(modeloVisitas.getValueAt(i, 5));
-            if ("Pendiente".equals(est)) p++;
-            else if ("Aceptada".equals(est)) a++;
-            else if ("Concluida".equals(est)) c++;
-        }
+        // Consume sp_ContarVisitas
+        int p = visitaService.contarVisitasPorEstado("Pendiente");
+        int a = visitaService.contarVisitasPorEstado("Aceptada");
+        int c = visitaService.contarVisitasPorEstado("Concluida");
+        int r = visitaService.contarVisitasPorEstado("Rechazada");
+        int rep = visitaService.contarVisitasPorEstado("Reprogramacion");
+        int total = p + a + c + r + rep;
+
         lblKpiTotal.setText(String.valueOf(total));
         lblKpiPendientes.setText(String.valueOf(p));
         lblKpiAceptadas.setText(String.valueOf(a));
@@ -912,6 +1223,7 @@ public class VistaCoordinador extends JFrame {
 
     private void cargarPeriodos() {
         modeloPeriodos.setRowCount(0);
+        btnActualizarPeriodo.setEnabled(false);
         LocalDate hoy = LocalDate.now();
         for (Periodo p : periodoService.obtenerTodosLosPeriodos()) {
             boolean activo = p.getFechaInicio() != null && p.getFechaFinalizacion() != null
@@ -950,6 +1262,42 @@ public class VistaCoordinador extends JFrame {
         }
     }
 
+    private void actualizarPeriodoSeleccionado() {
+        int fila = tablaPeriodos.getSelectedRow();
+        if (fila == -1) {
+            JOptionPane.showMessageDialog(this, "Selecciona un periodo de la tabla para actualizar.", "Aviso", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        try {
+            int idPeriodo = Integer.parseInt(String.valueOf(modeloPeriodos.getValueAt(fila, 0)));
+            String start = txtFechaInicio.getText().trim();
+            String end = txtFechaFin.getText().trim();
+            if (start.isEmpty() || end.isEmpty()) {
+                JOptionPane.showMessageDialog(this, "Ingresa ambas fechas en formato YYYY-MM-DD.", "Validación", JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+            Date fechaInicio = Date.valueOf(start);
+            Date fechaFin = Date.valueOf(end);
+            if (fechaInicio.after(fechaFin)) {
+                JOptionPane.showMessageDialog(this, "La fecha de inicio no puede ser posterior a la fecha de finalización.", "Validación", JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+
+            // Consume sp_ActualizarFechaVisita
+            if (visitaService.actualizarPeriodo(idPeriodo, fechaInicio, fechaFin)) {
+                JOptionPane.showMessageDialog(this, "Periodo #" + idPeriodo + " actualizado correctamente.");
+                txtFechaInicio.setText("");
+                txtFechaFin.setText("");
+                tablaPeriodos.clearSelection();
+                cargarPeriodos();
+            } else {
+                JOptionPane.showMessageDialog(this, "No se pudo actualizar el periodo.", "Error", JOptionPane.ERROR_MESSAGE);
+            }
+        } catch (IllegalArgumentException ex) {
+            JOptionPane.showMessageDialog(this, "Formato de fecha incorrecto (usa YYYY-MM-DD).", "Error", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
     private void cargarEmpresas() {
         modeloEmpresas.setRowCount(0);
         for (Empresa e : empresaDAO.obtenerTodas()) {
@@ -964,6 +1312,54 @@ public class VistaCoordinador extends JFrame {
         } else {
             sorterEmpresas.setRowFilter(RowFilter.regexFilter("(?i)" + texto));
         }
+    }
+
+    private void buscarEmpresaPorIdSP() {
+        String idTexto = txtBuscarEmpresaId.getText().trim();
+        if (idTexto.isEmpty()) {
+            JOptionPane.showMessageDialog(this, "Ingresa el ID numérico de la empresa.", "Aviso", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        int idEmpresa;
+        try {
+            idEmpresa = Integer.parseInt(idTexto);
+            if (idEmpresa <= 0) throw new NumberFormatException();
+        } catch (NumberFormatException ex) {
+            JOptionPane.showMessageDialog(this, "El ID debe ser un número entero positivo.", "Validación", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        // Consume sp_BuscarEmpresa
+        Empresa emp = empresaDAO.buscarEmpresaPorId(idEmpresa);
+        if (emp == null) {
+            JOptionPane.showMessageDialog(this, "No se encontró ninguna empresa con el ID " + idEmpresa + ".", "Sin resultados", JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
+
+        txtBuscarEmpresas.setText("");
+        for (int i = 0; i < modeloEmpresas.getRowCount(); i++) {
+            int idFila = Integer.parseInt(String.valueOf(modeloEmpresas.getValueAt(i, 0)));
+            if (idFila == emp.getIdEmpresa()) {
+                int vistaRow = tablaEmpresas.convertRowIndexToView(i);
+                tablaEmpresas.setRowSelectionInterval(vistaRow, vistaRow);
+                tablaEmpresas.scrollRectToVisible(tablaEmpresas.getCellRect(vistaRow, 0, true));
+                break;
+            }
+        }
+
+        String direccion = emp.getCalle()
+                + (emp.getNumeroExt() != null && !emp.getNumeroExt().isEmpty() ? " #" + emp.getNumeroExt() : "")
+                + ", Col. " + emp.getColonia();
+
+        JOptionPane.showMessageDialog(
+                this,
+                "ID: " + emp.getIdEmpresa() + "\n"
+                        + "Empresa: " + emp.getNombre() + "\n"
+                        + "Dirección: " + direccion + "\n"
+                        + "Correo: " + emp.getCorreo(),
+                "Detalle de Empresa",
+                JOptionPane.INFORMATION_MESSAGE
+        );
     }
 
     private void agregarEmpresa() {
@@ -989,6 +1385,73 @@ public class VistaCoordinador extends JFrame {
             if (empresaDAO.agregarEmpresa(emp)) {
                 cargarEmpresas();
             }
+        }
+    }
+
+    private void cargarAlumnos() {
+        modeloAlumnos.setRowCount(0);
+        for (Object[] fila : usuarioDAO.obtenerTodosLosAlumnos()) {
+            modeloAlumnos.addRow(fila);
+        }
+    }
+
+    private void filtrarAlumnos() {
+        String texto = txtBuscarAlumnos.getText().trim();
+        if (texto.isEmpty()) {
+            sorterAlumnos.setRowFilter(null);
+        } else {
+            sorterAlumnos.setRowFilter(RowFilter.regexFilter("(?i)" + texto));
+        }
+    }
+
+    private void registrarNuevoAlumno() {
+        String noControlStr = txtAlumnoNoControl.getText().trim();
+        String nombres = txtAlumnoNombres.getText().trim();
+        String apellidoP = txtAlumnoApellidoP.getText().trim();
+        String apellidoM = txtAlumnoApellidoM.getText().trim();
+        String contrasena = new String(txtAlumnoContrasena.getPassword()).trim();
+        String nss = txtAlumnoNss.getText().trim();
+        String carrera = String.valueOf(cmbAlumnoCarrera.getSelectedItem());
+        String grupo = txtAlumnoGrupo.getText().trim().toUpperCase();
+        int semestre = (Integer) cmbAlumnoSemestre.getSelectedItem();
+
+        if (noControlStr.isEmpty() || nombres.isEmpty() || apellidoP.isEmpty() || contrasena.isEmpty() || grupo.isEmpty()) {
+            JOptionPane.showMessageDialog(this, "Completa todos los campos obligatorios del alumno.", "Validación", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        int usuarioId;
+        try {
+            usuarioId = Integer.parseInt(noControlStr);
+            if (usuarioId <= 0) throw new NumberFormatException();
+        } catch (NumberFormatException ex) {
+            JOptionPane.showMessageDialog(this, "El número de control debe ser numérico y positivo.", "Validación", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        if (!nss.matches("\\d{11}")) {
+            JOptionPane.showMessageDialog(this, "El NSS debe contener exactamente 11 dígitos numéricos.", "Validación", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        // Asegura el usuario base en dbo.Usuario e invoca sp_RegistrarAlumno
+        String resultado = usuarioDAO.registrarUsuarioYAlumno(
+                usuarioId, nombres, apellidoP, apellidoM.isEmpty() ? null : apellidoM,
+                contrasena, nss, carrera, grupo, semestre
+        );
+
+        if ("OK".equals(resultado)) {
+            JOptionPane.showMessageDialog(this, "Alumno registrado correctamente.");
+            txtAlumnoNoControl.setText("");
+            txtAlumnoNombres.setText("");
+            txtAlumnoApellidoP.setText("");
+            txtAlumnoApellidoM.setText("");
+            txtAlumnoContrasena.setText("");
+            txtAlumnoNss.setText("");
+            txtAlumnoGrupo.setText("");
+            cargarAlumnos();
+        } else {
+            JOptionPane.showMessageDialog(this, resultado, "Error al registrar alumno", JOptionPane.ERROR_MESSAGE);
         }
     }
 

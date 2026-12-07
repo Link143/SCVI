@@ -53,8 +53,8 @@ public class VistaDocente extends JFrame {
     private JLabel lblStatSolicitudes, lblStatAceptadas, lblStatReportes;
     private JLabel lblVisitaSeleccionada, lblEstadoVisitaSeleccionada, lblDetalleVisitaSeleccionada;
 
-    // SOLO 3 BOTONES
-    private JButton btnActivarFormulario, btnHabilitarReporte, btnAdjuntarEvidencias;
+    // 3 pasos operativos + botón eliminar solicitud (tr_ValidarEliminacionVisita)
+    private JButton btnActivarFormulario, btnHabilitarReporte, btnAdjuntarEvidencias, btnEliminarSolicitud;
 
     private JTable tablaSolicitudes;
     private DefaultTableModel modeloTabla;
@@ -374,12 +374,12 @@ public class VistaDocente extends JFrame {
         });
 
         configurarEstiloTabla(tablaSolicitudes, new int[]{
-                SwingConstants.CENTER, // Folio
-                SwingConstants.LEFT,   // Empresa
-                SwingConstants.LEFT,   // Materia
-                SwingConstants.CENTER, // Fecha
-                SwingConstants.CENTER, // Estado
-                SwingConstants.CENTER  // Progreso
+                SwingConstants.CENTER,
+                SwingConstants.LEFT,
+                SwingConstants.LEFT,
+                SwingConstants.CENTER,
+                SwingConstants.CENTER,
+                SwingConstants.CENTER
         });
 
         tablaSolicitudes.getColumnModel().getColumn(0).setPreferredWidth(72);
@@ -404,7 +404,6 @@ public class VistaDocente extends JFrame {
         panel.setBorder(new EmptyBorder(18, 20, 18, 20));
         panel.setMinimumSize(new Dimension(350, 0));
 
-        // Cabecera + Ficha contextual de la visita seleccionada
         JPanel cabecera = new JPanel();
         cabecera.setLayout(new BoxLayout(cabecera, BoxLayout.Y_AXIS));
         cabecera.setOpaque(false);
@@ -451,7 +450,6 @@ public class VistaDocente extends JFrame {
 
         panel.add(cabecera, BorderLayout.NORTH);
 
-        // SOLO 3 PASOS con altura fija y proporcionada
         JPanel listaAcciones = new JPanel();
         listaAcciones.setLayout(new BoxLayout(listaAcciones, BoxLayout.Y_AXIS));
         listaAcciones.setOpaque(false);
@@ -470,6 +468,18 @@ public class VistaDocente extends JFrame {
         btnAdjuntarEvidencias = crearBotonAccionDocente(3, "Adjuntar reporte general y acuse PDF", "Envía evidencias a Coordinación");
         btnAdjuntarEvidencias.addActionListener(e -> accionAdjuntarEvidencias());
 
+        btnEliminarSolicitud = new JButton("Eliminar solicitud seleccionada");
+        btnEliminarSolicitud.setFont(new Font("SansSerif", Font.BOLD, 12));
+        btnEliminarSolicitud.setForeground(new Color(0x991B1B));
+        btnEliminarSolicitud.setBackground(new Color(0xFEF2F2));
+        btnEliminarSolicitud.setFocusPainted(false);
+        btnEliminarSolicitud.setCursor(new Cursor(Cursor.HAND_CURSOR));
+        btnEliminarSolicitud.setAlignmentX(Component.LEFT_ALIGNMENT);
+        btnEliminarSolicitud.setMaximumSize(new Dimension(Integer.MAX_VALUE, 36));
+        btnEliminarSolicitud.setEnabled(false);
+        btnEliminarSolicitud.putClientProperty(FlatClientProperties.STYLE, "arc: 8; borderColor: #FECACA; borderWidth: 1; hoverBackground: #FEE2E2");
+        btnEliminarSolicitud.addActionListener(e -> accionEliminarSolicitud());
+
         listaAcciones.add(lblPasosTitulo);
         listaAcciones.add(Box.createVerticalStrut(10));
         listaAcciones.add(btnActivarFormulario);
@@ -477,6 +487,8 @@ public class VistaDocente extends JFrame {
         listaAcciones.add(btnHabilitarReporte);
         listaAcciones.add(Box.createVerticalStrut(10));
         listaAcciones.add(btnAdjuntarEvidencias);
+        listaAcciones.add(Box.createVerticalStrut(14));
+        listaAcciones.add(btnEliminarSolicitud);
         listaAcciones.add(Box.createVerticalGlue());
 
         panel.add(listaAcciones, BorderLayout.CENTER);
@@ -628,9 +640,12 @@ public class VistaDocente extends JFrame {
             lblVisitaSeleccionada.setText("Ninguna visita seleccionada");
             lblDetalleVisitaSeleccionada.setText("Selecciona una fila de la tabla izquierda");
             lblEstadoVisitaSeleccionada.setText("Estado: —");
+            btnEliminarSolicitud.setEnabled(false);
             establecerAccionesHabilitadas(false);
             return;
         }
+
+        btnEliminarSolicitud.setEnabled(true);
 
         int filaModelo = tablaSolicitudes.convertRowIndexToModel(filaVista);
         String folio = String.valueOf(modeloTabla.getValueAt(filaModelo, 0));
@@ -740,6 +755,29 @@ public class VistaDocente extends JFrame {
         if (idVisita == -1) return;
         DialogoAdjuntarEvidencias dialogo = new DialogoAdjuntarEvidencias(this, docente, idVisita);
         dialogo.setVisible(true);
+    }
+
+    private void accionEliminarSolicitud() {
+        int idVisita = obtenerIdVisitaSeleccionada();
+        if (idVisita == -1) return;
+
+        int confirm = JOptionPane.showConfirmDialog(
+                this,
+                "¿Deseas eliminar permanentemente la solicitud V-" + idVisita + "?",
+                "Confirmar Eliminación",
+                JOptionPane.YES_NO_OPTION,
+                JOptionPane.WARNING_MESSAGE
+        );
+        if (confirm == JOptionPane.YES_OPTION) {
+            String resultado = visitaService.eliminarVisita(idVisita);
+            if ("OK".equals(resultado)) {
+                JOptionPane.showMessageDialog(this, "Solicitud V-" + idVisita + " eliminada correctamente.", "Eliminada", JOptionPane.INFORMATION_MESSAGE);
+                actualizarTabla();
+            } else {
+                // Muestra el mensaje exacto de tr_ValidarEliminacionVisita si la visita está Aceptada o Concluida
+                JOptionPane.showMessageDialog(this, resultado, "Operación Bloqueada por Trigger", JOptionPane.ERROR_MESSAGE);
+            }
+        }
     }
 
     private int obtenerIdVisitaSeleccionada() {

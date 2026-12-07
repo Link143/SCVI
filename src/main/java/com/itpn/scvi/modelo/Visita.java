@@ -10,6 +10,11 @@ public class Visita {
     private String proposito;
     private String estado;
 
+    // Nuevos campos para el control académico
+    private String carrera;
+    private String grupo;
+    private int semestre;
+
     // Llaves foráneas
     private int idDocente;
     private int idEmpresa;
@@ -34,6 +39,15 @@ public class Visita {
 
     public String getEstado() { return estado; }
     public void setEstado(String estado) { this.estado = estado; }
+
+    public String getCarrera() { return carrera; }
+    public void setCarrera(String carrera) { this.carrera = carrera; }
+
+    public String getGrupo() { return grupo; }
+    public void setGrupo(String grupo) { this.grupo = grupo; }
+
+    public int getSemestre() { return semestre; }
+    public void setSemestre(int semestre) { this.semestre = semestre; }
 
     public int getIdDocente() { return idDocente; }
     public void setIdDocente(int idDocente) { this.idDocente = idDocente; }

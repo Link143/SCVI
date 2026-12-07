@@ -28,6 +28,10 @@ public class VisitaService {
         return visitaDAO.registrarVisita(v);
     }
 
+    public String eliminarVisita(int idVisita) {
+        return visitaDAO.eliminarVisita(idVisita);
+    }
+
     public List<Materia> obtenerMateriasDisponibles() { return visitaDAO.obtenerMaterias(); }
     public List<Object[]> obtenerVisitasDocente(int idDocente) { return visitaDAO.obtenerVisitasPorDocente(idDocente); }
     public List<Object[]> obtenerTodasLasVisitas() { return visitaDAO.obtenerTodasLasVisitas(); }
@@ -42,14 +46,18 @@ public class VisitaService {
     public boolean actualizarAsistencia(int idVisita, int idAlumno, boolean asistio) { return visitaDAO.actualizarAsistencia(idVisita, idAlumno, asistio); }
 
     public String guardarEvidenciasYGenerarReporte(int idVisita, String rutaAcuse) {
-        if (rutaAcuse == null || rutaAcuse.trim().isEmpty()) return "Error: Debes adjuntar el acuse firmado.";
+        if (rutaAcuse == null || rutaAcuse.trim().isEmpty()) {
+            return "Error: Debes seleccionar el acuse firmado en PDF para generar el reporte final.";
+        }
         String rutaReporteGen = visitaDAO.generarYGuardarReporteGeneral(idVisita);
-        if (rutaReporteGen == null) return "Error al generar automáticamente el Reporte General en PDF.";
-        return visitaDAO.guardarEvidenciasPDF(idVisita, rutaReporteGen, rutaAcuse) ? "OK" : "Error al guardar las evidencias.";
+        if (rutaReporteGen == null) {
+            return "Error al generar automáticamente el Reporte General en PDF.";
+        }
+        return visitaDAO.guardarReporteGeneralPDF(idVisita, rutaReporteGen) ? "OK" : "Error al guardar el reporte en la base de datos.";
     }
 
-    public String evaluarSolicitud(int idVisita, String nuevoEstado, int idCoordinacion, String rutaPres, String rutaAgra) {
-        return visitaDAO.evaluarVisita(idVisita, nuevoEstado, idCoordinacion, rutaPres, rutaAgra) ? "OK" : "Error al guardar la evaluación.";
+    public String evaluarSolicitud(int idVisita, String nuevoEstado, int idCoordinacion) {
+        return visitaDAO.evaluarVisita(idVisita, nuevoEstado, idCoordinacion) ? "OK" : "Error al guardar la evaluación.";
     }
 
     public String concluirVisita(int idVisita, int idCoordinacion) {
@@ -63,40 +71,19 @@ public class VisitaService {
         return visitaDAO.registrarNssAlumno(idAlumno, nss) ? "OK" : "Error al registrar el NSS.";
     }
 
-    public String guardarReporteAlumno(int idVisita, int idAlumno, String incidentes, String aprendizajes) {
-        if (incidentes == null || incidentes.trim().isEmpty() || aprendizajes == null || aprendizajes.trim().isEmpty()) return "Error: Campos vacíos.";
-        return visitaDAO.guardarReporteAlumno(idVisita, idAlumno, incidentes, aprendizajes) ? "OK" : "Error al guardar el reporte.";
+    public String guardarReporteAlumno(int idVisita, int idAlumno) {
+        return visitaDAO.guardarReporteAlumno(idVisita, idAlumno) ? "OK" : "Error al guardar el reporte.";
     }
 
     public List<Object[]> obtenerHistorialReportesAlumno(int idAlumno) { return visitaDAO.obtenerHistorialReportesAlumno(idAlumno); }
 
-    public String evaluarSolicitudYGenerarPDF(int idVisita, String nuevoEstado, int idCoordinacion) {
-        boolean exito = visitaDAO.evaluarVisita(idVisita, nuevoEstado, idCoordinacion, "", "");
-        if (exito && "Aceptada".equals(nuevoEstado)) {
-            String rutaPdf = visitaDAO.generarYGuardarCartaPresentacion(idVisita);
-            if (rutaPdf != null) visitaDAO.actualizarRutaCartaPresentacion(idVisita, rutaPdf);
-        }
-        return exito ? "OK" : "Error al guardar la evaluación.";
-    }
-
     public String concluirVisitaYGenerarPDF(int idVisita, int idCoordinacion) {
-        boolean exito = visitaDAO.concluirVisita(idVisita, idCoordinacion);
-        if (exito) {
-            String rutaPdf = visitaDAO.generarYGuardarCartaAgradecimiento(idVisita);
-            if (rutaPdf != null) visitaDAO.actualizarRutaCartaAgradecimiento(idVisita, rutaPdf);
-            return "OK";
-        }
-        return "Error al concluir la visita.";
+        return visitaDAO.concluirVisitaConMensaje(idVisita, idCoordinacion);
     }
 
     public String evaluarSolicitudConTransporte(int idVisita, String nuevoEstado, int idCoordinacion, String nombreChofer) {
         int capacidadFija = 18;
-        boolean exito = visitaDAO.asignarTransporteYEvaluar(idVisita, nuevoEstado, idCoordinacion, nombreChofer, capacidadFija);
-        if (exito && "Aceptada".equals(nuevoEstado)) {
-            String rutaPdf = visitaDAO.generarYGuardarCartaPresentacion(idVisita);
-            if (rutaPdf != null) visitaDAO.actualizarRutaCartaPresentacion(idVisita, rutaPdf);
-        }
-        return exito ? "OK" : "Error al guardar la evaluación y transporte.";
+        return visitaDAO.asignarTransporteYEvaluarConMensaje(idVisita, nuevoEstado, idCoordinacion, nombreChofer, capacidadFija);
     }
 
     public String registrarNssAlumno(int idAlumno, int idVisita, String nss) {
@@ -106,7 +93,6 @@ public class VisitaService {
 
     public List<Object[]> obtenerVisitasParaReportes() { return visitaDAO.obtenerVisitasParaReportes(); }
 
-    // --- NUEVOS MÉTODOS DE LOS SPs ---
     public int contarVisitasPorEstado(String estado) {
         return visitaDAO.contarVisitasPorEstado(estado);
     }

@@ -3,10 +3,9 @@ package com.itpn.scvi.dao;
 import com.itpn.scvi.modelo.*;
 import com.itpn.scvi.util.ConexionDB;
 
-import java.sql.CallableStatement;
-import java.sql.Connection;
-import java.sql.ResultSet;
-import java.sql.SQLException;
+import java.sql.*;
+import java.util.ArrayList;
+import java.util.List;
 
 public class UsuarioDAO {
 
@@ -64,11 +63,18 @@ public class UsuarioDAO {
         return usuarioLogueado;
     }
 
-    // NUEVO MÉTODO: Implementando sp_RegistrarAlumno
     public boolean registrarAlumno(String nss, String carrera, String grupo, int semestre, int usuarioId) {
+        try (Connection conn = ConexionDB.getConexion()) {
+            return ejecutarSpRegistrarAlumno(conn, nss, carrera, grupo, semestre, usuarioId);
+        } catch (SQLException e) {
+            System.err.println("Error al registrar alumno (SP): " + e.getMessage());
+            return false;
+        }
+    }
+
+    private boolean ejecutarSpRegistrarAlumno(Connection conn, String nss, String carrera, String grupo, int semestre, int usuarioId) throws SQLException {
         String sql = "{call sp_RegistrarAlumno (?, ?, ?, ?, ?)}";
-        try (Connection conn = ConexionDB.getConexion();
-             CallableStatement cstmt = conn.prepareCall(sql)) {
+        try (CallableStatement cstmt = conn.prepareCall(sql)) {
             cstmt.setString(1, nss);
             cstmt.setString(2, carrera);
             cstmt.setString(3, grupo);
@@ -76,9 +82,82 @@ public class UsuarioDAO {
             cstmt.setInt(5, usuarioId);
             cstmt.execute();
             return true;
-        } catch (SQLException e) {
-            System.err.println("Error al registrar alumno (SP): " + e.getMessage());
-            return false;
         }
+    }
+
+    public String registrarUsuarioYAlumno(int usuarioId, String nombres, String apellidoP, String apellidoM,
+                                          String contrasena, String nss, String carrera, String grupo, int semestre) {
+        try (Connection conn = ConexionDB.getConexion()) {
+            try (PreparedStatement psCheckAlumno = conn.prepareStatement("SELECT 1 FROM dbo.Alumno WHERE idAlumno = ?")) {
+                psCheckAlumno.setInt(1, usuarioId);
+                try (ResultSet rs = psCheckAlumno.executeQuery()) {
+                    if (rs.next()) return "Ya existe un alumno registrado con ese número de control.";
+                }
+            }
+
+            try (PreparedStatement psCheckNss = conn.prepareStatement("SELECT 1 FROM dbo.Alumno WHERE nss = ?")) {
+                psCheckNss.setString(1, nss);
+                try (ResultSet rs = psCheckNss.executeQuery()) {
+                    if (rs.next()) return "El NSS ingresado ya pertenece a otro alumno.";
+                }
+            }
+
+            boolean existeUsuario = false;
+            try (PreparedStatement psCheckUser = conn.prepareStatement("SELECT 1 FROM dbo.Usuario WHERE idUsuario = ?")) {
+                psCheckUser.setInt(1, usuarioId);
+                try (ResultSet rs = psCheckUser.executeQuery()) {
+                    existeUsuario = rs.next();
+                }
+            }
+
+            if (!existeUsuario) {
+                String sqlInsertUser = "INSERT INTO dbo.Usuario (idUsuario, nombres, apellidoP, apellidoM, contrasena) VALUES (?, ?, ?, ?, ?)";
+                try (PreparedStatement psUser = conn.prepareStatement(sqlInsertUser)) {
+                    psUser.setInt(1, usuarioId);
+                    psUser.setString(2, nombres);
+                    psUser.setString(3, apellidoP);
+                    if (apellidoM != null && !apellidoM.isEmpty()) psUser.setString(4, apellidoM);
+                    else psUser.setNull(4, Types.VARCHAR);
+                    psUser.setString(5, contrasena);
+                    psUser.executeUpdate();
+                }
+            }
+
+            // Reutiliza la misma conexión activa sin cerrarla antes de verificar
+            ejecutarSpRegistrarAlumno(conn, nss, carrera, grupo, semestre, usuarioId);
+
+            try (PreparedStatement psVerify = conn.prepareStatement("SELECT 1 FROM dbo.Alumno WHERE idAlumno = ?")) {
+                psVerify.setInt(1, usuarioId);
+                try (ResultSet rs = psVerify.executeQuery()) {
+                    return rs.next() ? "OK" : "No se pudo completar el registro del alumno. Verifica los datos.";
+                }
+            }
+        } catch (SQLException e) {
+            return "Error de base de datos: " + e.getMessage();
+        }
+    }
+
+    public List<Object[]> obtenerTodosLosAlumnos() {
+        List<Object[]> lista = new ArrayList<>();
+        String sql = "SELECT idAlumno, nombres, apellidoP, apellidoM, nss, carrera, grupo, semestre FROM dbo.vista_alumno ORDER BY idAlumno DESC";
+        try (Connection conn = ConexionDB.getConexion();
+             PreparedStatement pstmt = conn.prepareStatement(sql);
+             ResultSet rs = pstmt.executeQuery()) {
+            while (rs.next()) {
+                String apM = rs.getString("apellidoM");
+                String nombreCompleto = rs.getString("nombres") + " " + rs.getString("apellidoP") + (apM != null ? " " + apM : "");
+                lista.add(new Object[]{
+                        rs.getInt("idAlumno"),
+                        nombreCompleto.trim(),
+                        rs.getString("nss"),
+                        rs.getString("carrera"),
+                        rs.getString("grupo"),
+                        rs.getInt("semestre")
+                });
+            }
+        } catch (SQLException e) {
+            System.err.println("Error al listar alumnos: " + e.getMessage());
+        }
+        return lista;
     }
 }
