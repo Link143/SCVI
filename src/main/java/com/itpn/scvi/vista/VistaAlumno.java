@@ -48,7 +48,7 @@ public class VistaAlumno extends JFrame {
     }
 
     private void configurarVentana() {
-        setTitle("SCVI - Portal del Alumno | ITPN");
+        setTitle("SCVI - Alumno | ITPN");
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setExtendedState(JFrame.MAXIMIZED_BOTH);
         getContentPane().setBackground(COLOR_FONDO_LIENZO);
@@ -152,11 +152,11 @@ public class VistaAlumno extends JFrame {
         header.setLayout(new BoxLayout(header, BoxLayout.Y_AXIS));
         header.setOpaque(false);
 
-        JLabel lblTitulo = new JLabel("Portal del Alumno");
+        JLabel lblTitulo = new JLabel("Visitas Industriales");
         lblTitulo.setFont(new Font("SansSerif", Font.BOLD, 22));
         lblTitulo.setForeground(COLOR_TEXTO_OSCURO);
 
-        JLabel lblSub = new JLabel("Consulta tus visitas disponibles, confirma tu Número de Seguro Social y entrega tus reportes");
+        JLabel lblSub = new JLabel("Registro y seguimiento de visitas asignadas");
         lblSub.setFont(new Font("SansSerif", Font.PLAIN, 13));
         lblSub.setForeground(COLOR_TEXTO_SECUND);
 
@@ -170,7 +170,7 @@ public class VistaAlumno extends JFrame {
 
         JPanel columnaIzquierda = new JPanel(new BorderLayout());
         columnaIzquierda.setOpaque(false);
-        columnaIzquierda.setPreferredSize(new Dimension(300, 0));
+        columnaIzquierda.setPreferredSize(new Dimension(310, 0));
         columnaIzquierda.add(crearPanelPerfil(), BorderLayout.NORTH);
 
         contenidoCentral.add(columnaIzquierda, BorderLayout.WEST);
@@ -189,11 +189,11 @@ public class VistaAlumno extends JFrame {
         header.setLayout(new BoxLayout(header, BoxLayout.Y_AXIS));
         header.setOpaque(false);
 
-        JLabel lblTitulo = new JLabel("Historial de Reportes Entregados");
+        JLabel lblTitulo = new JLabel("Historial de Reportes");
         lblTitulo.setFont(new Font("SansSerif", Font.BOLD, 22));
         lblTitulo.setForeground(COLOR_TEXTO_OSCURO);
 
-        JLabel lblSub = new JLabel("Registro de visitas industriales en las que completaste asistencia y entrega de reporte");
+        JLabel lblSub = new JLabel("Visitas concluidas con reporte entregado");
         lblSub.setFont(new Font("SansSerif", Font.PLAIN, 13));
         lblSub.setForeground(COLOR_TEXTO_SECUND);
 
@@ -206,7 +206,7 @@ public class VistaAlumno extends JFrame {
         tarjeta.setLayout(new BorderLayout(0, 12));
         tarjeta.setBorder(new EmptyBorder(18, 22, 18, 22));
 
-        JLabel lblTablaTitulo = new JLabel("Reportes Registrados");
+        JLabel lblTablaTitulo = new JLabel("Reportes Entregados");
         lblTablaTitulo.setFont(new Font("SansSerif", Font.BOLD, 16));
         lblTablaTitulo.setForeground(COLOR_TEXTO_OSCURO);
         tarjeta.add(lblTablaTitulo, BorderLayout.NORTH);
@@ -225,7 +225,7 @@ public class VistaAlumno extends JFrame {
                     g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
                     g2.setColor(COLOR_TEXTO_SECUND);
                     g2.setFont(new Font("SansSerif", Font.PLAIN, 14));
-                    String mensaje = "Aún no has entregado reportes de visita.";
+                    String mensaje = "Sin reportes registrados.";
                     FontMetrics fm = g2.getFontMetrics();
                     g2.drawString(mensaje, (getWidth() - fm.stringWidth(mensaje)) / 2, getHeight() / 2);
                     g2.dispose();
@@ -267,10 +267,13 @@ public class VistaAlumno extends JFrame {
         lblTituloPerfil.setForeground(COLOR_TEXTO_SECUND);
         lblTituloPerfil.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        String nombreCompleto = alumno != null ? alumno.getNombres() + " " + alumno.getApellidoP() : "Alumno";
+        String apellidoM = (alumno != null && alumno.getApellidoM() != null && !alumno.getApellidoM().isBlank())
+                ? " " + alumno.getApellidoM().trim() : "";
+        String nombreCompleto = alumno != null
+                ? (alumno.getNombres() + " " + alumno.getApellidoP() + apellidoM).trim()
+                : "Alumno";
         String noControl = alumno != null ? String.valueOf(alumno.getIdAlumno()) : "—";
 
-        // Cabecera con avatar de iniciales + nombre
         JPanel filaIdentidad = new JPanel(new BorderLayout(12, 0));
         filaIdentidad.setOpaque(false);
         filaIdentidad.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -282,11 +285,11 @@ public class VistaAlumno extends JFrame {
         textosNombre.setLayout(new BoxLayout(textosNombre, BoxLayout.Y_AXIS));
         textosNombre.setOpaque(false);
 
-        JLabel lblNombre = new JLabel(nombreCompleto.trim());
+        JLabel lblNombre = new JLabel(nombreCompleto);
         lblNombre.setFont(new Font("SansSerif", Font.BOLD, 15));
         lblNombre.setForeground(COLOR_TEXTO_OSCURO);
 
-        JLabel lblCuenta = new JLabel("ID Alumno: " + noControl);
+        JLabel lblCuenta = new JLabel("No. Control: " + noControl);
         lblCuenta.setFont(new Font("SansSerif", Font.PLAIN, 12));
         lblCuenta.setForeground(COLOR_TEXTO_SECUND);
 
@@ -302,9 +305,13 @@ public class VistaAlumno extends JFrame {
         sep.setMaximumSize(new Dimension(Integer.MAX_VALUE, 1));
         sep.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        String carrera = alumno != null ? alumno.getCarrera() : "—";
-        String semestre = alumno != null ? String.valueOf(alumno.getSemestre()) + "° Semestre" : "—";
-        String nssTexto = (alumno != null && alumno.getNss() != null && !alumno.getNss().isBlank()) ? alumno.getNss() : "No registrado";
+        String carrera = (alumno != null && alumno.getCarrera() != null && !alumno.getCarrera().isBlank())
+                ? alumno.getCarrera() : "—";
+        String grupo = (alumno != null && alumno.getGrupo() != null && !alumno.getGrupo().isBlank())
+                ? alumno.getGrupo() : "—";
+        String semestre = alumno != null ? alumno.getSemestre() + "° Semestre" : "—";
+        String nssTexto = (alumno != null && alumno.getNss() != null && !alumno.getNss().isBlank())
+                ? alumno.getNss() : "Sin registrar";
 
         lblValorNss = new JLabel(nssTexto);
         lblValorNss.setFont(new Font("SansSerif", Font.BOLD, 13));
@@ -321,22 +328,33 @@ public class VistaAlumno extends JFrame {
         panel.add(Box.createVerticalStrut(12));
         panel.add(crearBloqueCampo("Semestre", semestre));
         panel.add(Box.createVerticalStrut(12));
+        panel.add(crearBloqueCampo("Grupo", grupo));
+        panel.add(Box.createVerticalStrut(12));
         panel.add(crearBloqueCampoDinamico("Número de Seguro Social (NSS)", lblValorNss));
-        panel.add(Box.createVerticalStrut(20));
+        panel.add(Box.createVerticalStrut(18));
 
-        JButton btnActualizarNss = new JButton("Registrar / Actualizar NSS");
-        btnActualizarNss.setBackground(COLOR_PRIMARIO_AZUL);
-        btnActualizarNss.setForeground(Color.WHITE);
-        btnActualizarNss.setFont(new Font("SansSerif", Font.BOLD, 12));
-        btnActualizarNss.setFocusPainted(false);
-        btnActualizarNss.setCursor(new Cursor(Cursor.HAND_CURSOR));
-        btnActualizarNss.setAlignmentX(Component.LEFT_ALIGNMENT);
-        btnActualizarNss.setMaximumSize(new Dimension(Integer.MAX_VALUE, 38));
-        btnActualizarNss.setPreferredSize(new Dimension(0, 38));
-        btnActualizarNss.putClientProperty(FlatClientProperties.STYLE, "arc: 8; borderWidth: 0");
-        btnActualizarNss.addActionListener(e -> solicitarActualizacionNss());
+        JPanel cardPoliticas = new JPanel();
+        cardPoliticas.setLayout(new BoxLayout(cardPoliticas, BoxLayout.Y_AXIS));
+        cardPoliticas.setBackground(new Color(0xF8FAFC));
+        cardPoliticas.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(COLOR_BORDE_SUAVE, 1),
+                new EmptyBorder(12, 12, 12, 12)
+        ));
+        cardPoliticas.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        panel.add(btnActualizarNss);
+        JLabel lblPolTit = new JLabel("CASOS EXCEPCIONALES");
+        lblPolTit.setFont(new Font("SansSerif", Font.BOLD, 11));
+        lblPolTit.setForeground(COLOR_ACENTO_GUINDA);
+        lblPolTit.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+        JLabel lblPolDesc = new JLabel("<html><body style='width:230px; color:#475569; font-size:11px;'>En caso de condición médica, alergia o permiso especial de Coordinación, indícalo al registrarte en la visita.</body></html>");
+        lblPolDesc.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+        cardPoliticas.add(lblPolTit);
+        cardPoliticas.add(Box.createVerticalStrut(4));
+        cardPoliticas.add(lblPolDesc);
+        panel.add(cardPoliticas);
+
         return panel;
     }
 
@@ -385,11 +403,11 @@ public class VistaAlumno extends JFrame {
         cabecera.setLayout(new BoxLayout(cabecera, BoxLayout.Y_AXIS));
         cabecera.setOpaque(false);
 
-        JLabel lblTitulo = new JLabel("Mis Visitas Asignadas");
+        JLabel lblTitulo = new JLabel("Visitas Asignadas");
         lblTitulo.setFont(new Font("SansSerif", Font.BOLD, 16));
         lblTitulo.setForeground(COLOR_TEXTO_OSCURO);
 
-        JLabel lblSub = new JLabel("Inscríbete confirmando tu NSS cuando el docente active el formulario y entrega tu reporte al finalizar");
+        JLabel lblSub = new JLabel("Inscripción y entrega de reportes por visita");
         lblSub.setFont(new Font("SansSerif", Font.PLAIN, 12));
         lblSub.setForeground(COLOR_TEXTO_SECUND);
 
@@ -428,12 +446,12 @@ public class VistaAlumno extends JFrame {
             JLabel lblIcono = new JLabel(crearIconoCarpetaVacia(36));
             lblIcono.setAlignmentX(Component.CENTER_ALIGNMENT);
 
-            JLabel lblVacioTitulo = new JLabel("No tienes visitas asignadas pendientes por el momento");
+            JLabel lblVacioTitulo = new JLabel("Sin visitas asignadas");
             lblVacioTitulo.setFont(new Font("SansSerif", Font.BOLD, 14));
             lblVacioTitulo.setForeground(COLOR_TEXTO_OSCURO);
             lblVacioTitulo.setAlignmentX(Component.CENTER_ALIGNMENT);
 
-            JLabel lblVacioDesc = new JLabel("<html><div style='text-align:center; width:380px;'>Cuando tu docente habilite el formulario de registro para una visita aprobada, aparecerá aquí automáticamente.</div></html>");
+            JLabel lblVacioDesc = new JLabel("<html><div style='text-align:center; width:380px;'>Las visitas habilitadas para tu grupo aparecerán aquí.</div></html>");
             lblVacioDesc.setFont(new Font("SansSerif", Font.PLAIN, 12));
             lblVacioDesc.setForeground(COLOR_TEXTO_SECUND);
             lblVacioDesc.setAlignmentX(Component.CENTER_ALIGNMENT);
@@ -455,8 +473,9 @@ public class VistaAlumno extends JFrame {
                 boolean inscrito = (boolean) fila[4];
                 boolean asistio = (boolean) fila[5];
                 boolean reporteLleno = (boolean) fila[6];
+                String casoExcepcional = fila.length > 8 ? (String) fila[8] : null;
 
-                panelTarjetas.add(crearTarjetaVisita(idVisita, empresa, materia, fecha, inscrito, asistio, reporteLleno));
+                panelTarjetas.add(crearTarjetaVisita(idVisita, empresa, materia, fecha, inscrito, asistio, reporteLleno, casoExcepcional));
                 panelTarjetas.add(Box.createVerticalStrut(12));
             }
         }
@@ -465,12 +484,12 @@ public class VistaAlumno extends JFrame {
     }
 
     private JPanel crearTarjetaVisita(int idVisita, String empresa, String materia, String fecha,
-                                      boolean inscrito, boolean asistio, boolean reporteLleno) {
+                                      boolean inscrito, boolean asistio, boolean reporteLleno, String casoExcepcional) {
         Color colorAcento = reporteLleno ? new Color(0x10B981) : COLOR_PRIMARIO_AZUL;
         TarjetaVisita tarjeta = new TarjetaVisita(10, colorAcento);
         tarjeta.setLayout(new BorderLayout(16, 0));
         tarjeta.setBorder(new EmptyBorder(16, 22, 16, 20));
-        tarjeta.setMaximumSize(new Dimension(Integer.MAX_VALUE, 108));
+        tarjeta.setMaximumSize(new Dimension(Integer.MAX_VALUE, 124));
 
         JPanel infoPanel = new JPanel();
         infoPanel.setLayout(new BoxLayout(infoPanel, BoxLayout.Y_AXIS));
@@ -484,7 +503,7 @@ public class VistaAlumno extends JFrame {
         lblMateria.setFont(new Font("SansSerif", Font.PLAIN, 13));
         lblMateria.setForeground(new Color(0x334155));
 
-        JLabel lblMeta = new JLabel("Folio: V-" + idVisita + "   •   Fecha programada: " + fecha);
+        JLabel lblMeta = new JLabel("Folio: V-" + idVisita + "   •   Fecha: " + fecha);
         lblMeta.setFont(new Font("SansSerif", Font.PLAIN, 12));
         lblMeta.setForeground(COLOR_TEXTO_SECUND);
 
@@ -497,23 +516,42 @@ public class VistaAlumno extends JFrame {
         JPanel centroPanel = new JPanel();
         centroPanel.setLayout(new BoxLayout(centroPanel, BoxLayout.Y_AXIS));
         centroPanel.setOpaque(false);
-        centroPanel.setBorder(new EmptyBorder(4, 0, 0, 0));
+        centroPanel.setBorder(new EmptyBorder(2, 0, 0, 0));
 
-        JLabel lblForm = crearBadge(inscrito ? "Formulario: Completado" : "Formulario: Pendiente",
+        JLabel lblForm = crearBadge(inscrito ? "Registro: Completado" : "Registro: Pendiente",
                 inscrito ? COLOR_VERDE_FONDO : COLOR_AMBAR_FONDO,
                 inscrito ? COLOR_VERDE_TEXTO : COLOR_AMBAR_TEXTO);
         centroPanel.add(lblForm);
-        centroPanel.add(Box.createVerticalStrut(6));
+        centroPanel.add(Box.createVerticalStrut(5));
 
         if (asistio) {
             JLabel lblRep = crearBadge(reporteLleno ? "Reporte: Enviado" : "Reporte: Pendiente",
                     reporteLleno ? COLOR_VERDE_FONDO : COLOR_AMBAR_FONDO,
                     reporteLleno ? COLOR_VERDE_TEXTO : COLOR_AMBAR_TEXTO);
             centroPanel.add(lblRep);
+            centroPanel.add(Box.createVerticalStrut(5));
         }
 
-        JPanel derechaPanel = new JPanel(new GridBagLayout());
+        if (casoExcepcional != null && !casoExcepcional.isBlank()) {
+            JLabel lblCaso = crearBadge("Caso excepcional", new Color(0xDBEAFE), new Color(0x1E40AF));
+            lblCaso.setToolTipText(casoExcepcional);
+            centroPanel.add(lblCaso);
+        }
+
+        JPanel derechaPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 12));
         derechaPanel.setOpaque(false);
+
+        if (inscrito) {
+            JButton btnCaso = new JButton("Caso excepcional");
+            btnCaso.setFont(new Font("SansSerif", Font.BOLD, 12));
+            btnCaso.setBackground(new Color(0xEFF6FF));
+            btnCaso.setForeground(COLOR_PRIMARIO_AZUL);
+            btnCaso.setFocusPainted(false);
+            btnCaso.setCursor(new Cursor(Cursor.HAND_CURSOR));
+            btnCaso.putClientProperty(FlatClientProperties.STYLE, "arc: 8; borderColor: #BFDBFE; borderWidth: 1; margin: 8,12,8,12");
+            btnCaso.addActionListener(e -> abrirModalCasoExcepcional(idVisita, casoExcepcional));
+            derechaPanel.add(btnCaso);
+        }
 
         JButton btnAccion = new JButton();
         btnAccion.setFont(new Font("SansSerif", Font.BOLD, 12));
@@ -527,7 +565,7 @@ public class VistaAlumno extends JFrame {
             btnAccion.setForeground(Color.WHITE);
             btnAccion.addActionListener(e -> abrirModalFormulario(idVisita));
         } else if (asistio && !reporteLleno) {
-            btnAccion.setText("Llenar Reporte");
+            btnAccion.setText("Llenar reporte");
             btnAccion.setBackground(COLOR_ACENTO_GUINDA);
             btnAccion.setForeground(Color.WHITE);
             btnAccion.addActionListener(e -> {
@@ -569,43 +607,98 @@ public class VistaAlumno extends JFrame {
         return badge;
     }
 
-    private void solicitarActualizacionNss() {
-        String nss = JOptionPane.showInputDialog(this, "Ingresa tu NSS (11 dígitos):", "Registro de NSS", JOptionPane.QUESTION_MESSAGE);
-        if (nss == null) return;
+    private void abrirModalFormulario(int idVisita) {
+        String nssActual = (alumno != null && alumno.getNss() != null) ? alumno.getNss() : "";
 
-        String resultado = visitaService.registrarNssAlumno(alumno.getIdAlumno(), nss.trim());
+        JPanel panel = new JPanel();
+        panel.setLayout(new BoxLayout(panel, BoxLayout.Y_AXIS));
+
+        JTextField txtNss = new JTextField(nssActual, 18);
+        JComboBox<String> cbTipoCaso = new JComboBox<>(new String[]{
+                "Ninguno",
+                "Condición médica / Alergia",
+                "Traslado autorizado por Coordinación",
+                "Situación académica especial",
+                "Otro"
+        });
+        JTextField txtDetalleCaso = new JTextField(24);
+        txtDetalleCaso.setEnabled(false);
+
+        cbTipoCaso.addActionListener(e -> {
+            boolean esNinguno = cbTipoCaso.getSelectedIndex() == 0;
+            txtDetalleCaso.setEnabled(!esNinguno);
+            if (esNinguno) txtDetalleCaso.setText("");
+        });
+
+        panel.add(new JLabel("NSS (11 dígitos):"));
+        panel.add(txtNss);
+        panel.add(Box.createVerticalStrut(10));
+        panel.add(new JLabel("Caso excepcional (opcional):"));
+        panel.add(cbTipoCaso);
+        panel.add(Box.createVerticalStrut(6));
+        panel.add(new JLabel("Observaciones / Detalle:"));
+        panel.add(txtDetalleCaso);
+
+        int opcion = JOptionPane.showConfirmDialog(
+                this,
+                panel,
+                "Registro a Visita • V-" + idVisita,
+                JOptionPane.OK_CANCEL_OPTION,
+                JOptionPane.PLAIN_MESSAGE
+        );
+        if (opcion != JOptionPane.OK_OPTION) return;
+
+        String casoFinal = null;
+        if (cbTipoCaso.getSelectedIndex() > 0) {
+            String tipo = String.valueOf(cbTipoCaso.getSelectedItem());
+            String det = txtDetalleCaso.getText().trim();
+            casoFinal = det.isEmpty() ? tipo : tipo + ": " + det;
+        }
+
+        String resultado = visitaService.registrarNssAlumno(alumno.getIdAlumno(), idVisita, txtNss.getText().trim(), casoFinal);
+
         if ("OK".equals(resultado)) {
-            alumno.setNss(nss.trim());
-            lblValorNss.setText(nss.trim());
-            JOptionPane.showMessageDialog(this, "NSS actualizado.");
+            alumno.setNss(txtNss.getText().trim());
+            lblValorNss.setText(txtNss.getText().trim());
+            JOptionPane.showMessageDialog(this, "Registro completado.", "Confirmación", JOptionPane.INFORMATION_MESSAGE);
             cargarTarjetasDeVisita();
         } else {
-            JOptionPane.showMessageDialog(this, resultado, "Error", JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(this, resultado, "Validación", JOptionPane.ERROR_MESSAGE);
         }
     }
 
-    private void abrirModalFormulario(int idVisita) {
-        String nssActual = (alumno != null && alumno.getNss() != null) ? alumno.getNss() : "";
-        String nss = (String) JOptionPane.showInputDialog(
+    private void abrirModalCasoExcepcional(int idVisita, String casoActual) {
+        JPanel panel = new JPanel();
+        panel.setLayout(new BoxLayout(panel, BoxLayout.Y_AXIS));
+
+        JLabel lblPolitica = new JLabel("<html><body style='width:340px; color:#475569; font-size:11px;'>"
+                + "Indica si cuentas con alguna condición médica, alergia o permiso especial de Coordinación "
+                + "(deja en blanco para eliminar el registro).</body></html>");
+
+        JTextArea txtCaso = new JTextArea(casoActual != null ? casoActual : "", 3, 26);
+        txtCaso.setLineWrap(true);
+        txtCaso.setWrapStyleWord(true);
+
+        panel.add(lblPolitica);
+        panel.add(Box.createVerticalStrut(8));
+        panel.add(new JLabel("Observación:"));
+        panel.add(new JScrollPane(txtCaso));
+
+        int opt = JOptionPane.showConfirmDialog(
                 this,
-                "Confirma o ingresa tu Número de Seguro Social (11 dígitos) para inscribirte a la visita:",
-                "Formulario de Registro",
-                JOptionPane.QUESTION_MESSAGE,
-                null,
-                null,
-                nssActual
+                panel,
+                "Caso Excepcional • V-" + idVisita,
+                JOptionPane.OK_CANCEL_OPTION,
+                JOptionPane.PLAIN_MESSAGE
         );
-        if (nss == null) return;
-
-        String resultado = visitaService.registrarNssAlumno(alumno.getIdAlumno(), idVisita, nss.trim());
-
-        if ("OK".equals(resultado)) {
-            alumno.setNss(nss.trim());
-            lblValorNss.setText(nss.trim());
-            JOptionPane.showMessageDialog(this, "Inscripción y NSS registrados correctamente.", "Éxito", JOptionPane.INFORMATION_MESSAGE);
-            cargarTarjetasDeVisita();
-        } else {
-            JOptionPane.showMessageDialog(this, resultado, "Error de validación", JOptionPane.ERROR_MESSAGE);
+        if (opt == JOptionPane.OK_OPTION) {
+            String res = visitaService.actualizarCasoExcepcional(alumno.getIdAlumno(), idVisita, txtCaso.getText());
+            if ("OK".equals(res)) {
+                JOptionPane.showMessageDialog(this, "Información guardada.", "Confirmación", JOptionPane.INFORMATION_MESSAGE);
+                cargarTarjetasDeVisita();
+            } else {
+                JOptionPane.showMessageDialog(this, res, "Error", JOptionPane.ERROR_MESSAGE);
+            }
         }
     }
 

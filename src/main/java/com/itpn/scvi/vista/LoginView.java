@@ -11,20 +11,25 @@ import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import java.awt.*;
 import java.awt.event.ActionEvent;
+import java.net.URL;
 
 public class LoginView extends JFrame {
 
-    private static final Color COLOR_BARRA_OSCURA = new Color(0x0B1220);
+    private static final Color COLOR_BARRA_OSCURA  = new Color(0x0B1220);
     private static final Color COLOR_PANEL_LATERAL = new Color(0x0F172A);
-    private static final Color COLOR_ACENTO_GUINDA  = new Color(0x881337);
-    private static final Color COLOR_PRIMARIO_AZUL  = new Color(0x1B396A);
-    private static final Color COLOR_FONDO_LIENZO   = new Color(0xF1F5F9);
-    private static final Color COLOR_TARJETA        = Color.WHITE;
-    private static final Color COLOR_BORDE_SUAVE    = new Color(0xCBD5E1);
-    private static final Color COLOR_TEXTO_OSCURO   = new Color(0x0F172A);
-    private static final Color COLOR_TEXTO_SECUND   = new Color(0x64748B);
+    private static final Color COLOR_ACENTO_GUINDA = new Color(0x881337);
+    private static final Color COLOR_PRIMARIO_AZUL = new Color(0x1B396A);
+    private static final Color COLOR_FONDO_LIENZO  = new Color(0xF1F5F9);
+    private static final Color COLOR_TARJETA       = Color.WHITE;
+    private static final Color COLOR_BORDE_SUAVE   = new Color(0xCBD5E1);
+    private static final Color COLOR_TEXTO_OSCURO  = new Color(0x0F172A);
+    private static final Color COLOR_TEXTO_SECUND  = new Color(0x64748B);
 
-    private static final int MAX_INTENTOS = 3;
+    private static final int ANCHO_TARJETA   = 1180;
+    private static final int ALTO_TARJETA    = 640;
+    private static final int ANCHO_PANEL_IZQ = 470;
+    private static final int MAX_INTENTOS    = 3;
+
     private JTextField txtUsuario;
     private JPasswordField txtContrasena;
     private JCheckBox chkMostrarPassword;
@@ -48,14 +53,13 @@ public class LoginView extends JFrame {
     }
 
     private void inicializarComponentes() {
-        // Barra superior institucional compacta con acento guinda
         JPanel barraSuperior = new JPanel(new BorderLayout());
         barraSuperior.setBackground(COLOR_BARRA_OSCURA);
-        barraSuperior.setPreferredSize(new Dimension(0, 52));
+        barraSuperior.setPreferredSize(new Dimension(0, 54));
 
         JPanel contenidoBarra = new JPanel(new BorderLayout());
         contenidoBarra.setOpaque(false);
-        contenidoBarra.setBorder(new EmptyBorder(0, 26, 0, 26));
+        contenidoBarra.setBorder(new EmptyBorder(0, 28, 0, 28));
 
         JLabel lblMarca = new JLabel("SCVI  •  ITPN");
         lblMarca.setFont(new Font("SansSerif", Font.BOLD, 15));
@@ -63,8 +67,8 @@ public class LoginView extends JFrame {
         lblMarca.setIcon(crearIconoInstitucional(18));
         lblMarca.setIconTextGap(10);
 
-        JLabel lblSistema = new JLabel("Sistema de Control de Visitas Industriales");
-        lblSistema.setFont(new Font("SansSerif", Font.PLAIN, 12));
+        JLabel lblSistema = new JLabel("Instituto Tecnológico de Piedras Negras");
+        lblSistema.setFont(new Font("SansSerif", Font.PLAIN, 13));
         lblSistema.setForeground(new Color(0x94A3B8));
 
         contenidoBarra.add(lblMarca, BorderLayout.WEST);
@@ -78,13 +82,11 @@ public class LoginView extends JFrame {
         barraSuperior.add(lineaGuinda, BorderLayout.SOUTH);
         add(barraSuperior, BorderLayout.NORTH);
 
-        // Lienzo central
         JPanel lienzoCentral = new JPanel(new GridBagLayout());
         lienzoCentral.setBackground(COLOR_FONDO_LIENZO);
 
-        // Contenedor principal dividido (Identidad izquierda + Formulario derecha)
         ContenedorLogin tarjetaPrincipal = new ContenedorLogin();
-        tarjetaPrincipal.setPreferredSize(new Dimension(880, 470));
+        tarjetaPrincipal.setPreferredSize(new Dimension(ANCHO_TARJETA, ALTO_TARJETA));
         tarjetaPrincipal.setLayout(new BorderLayout());
 
         tarjetaPrincipal.add(crearPanelIdentidad(), BorderLayout.WEST);
@@ -93,7 +95,6 @@ public class LoginView extends JFrame {
         lienzoCentral.add(tarjetaPrincipal);
         add(lienzoCentral, BorderLayout.CENTER);
 
-        // Permitir enviar formulario con Enter
         if (getRootPane() != null) {
             getRootPane().setDefaultButton(btnIngresar);
         }
@@ -101,34 +102,31 @@ public class LoginView extends JFrame {
 
     private JPanel crearPanelIdentidad() {
         JPanel panelIzq = new JPanel(new BorderLayout());
-        panelIzq.setPreferredSize(new Dimension(370, 0));
+        panelIzq.setPreferredSize(new Dimension(ANCHO_PANEL_IZQ, 0));
         panelIzq.setOpaque(false);
 
-        // Franja vertical guinda en el borde izquierdo
         JPanel franjaGuinda = new JPanel();
         franjaGuinda.setBackground(COLOR_ACENTO_GUINDA);
-        franjaGuinda.setPreferredSize(new Dimension(5, 0));
+        franjaGuinda.setPreferredSize(new Dimension(6, 0));
         panelIzq.add(franjaGuinda, BorderLayout.WEST);
 
         JPanel cuerpo = new JPanel();
         cuerpo.setLayout(new BoxLayout(cuerpo, BoxLayout.Y_AXIS));
         cuerpo.setOpaque(false);
-        cuerpo.setBorder(new EmptyBorder(38, 34, 34, 34));
+        cuerpo.setBorder(new EmptyBorder(52, 46, 46, 46));
+
+        JLabel lblLogo = new JLabel(obtenerLogoITPN(84));
+        lblLogo.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         JLabel lblTecNM = new JLabel("TECNOLÓGICO NACIONAL DE MÉXICO");
-        lblTecNM.setFont(new Font("SansSerif", Font.BOLD, 11));
+        lblTecNM.setFont(new Font("SansSerif", Font.BOLD, 12));
         lblTecNM.setForeground(new Color(0x94A3B8));
         lblTecNM.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         JLabel lblPlantel = new JLabel("Instituto Tecnológico de Piedras Negras");
-        lblPlantel.setFont(new Font("SansSerif", Font.PLAIN, 13));
+        lblPlantel.setFont(new Font("SansSerif", Font.PLAIN, 15));
         lblPlantel.setForeground(new Color(0xE2E8F0));
         lblPlantel.setAlignmentX(Component.LEFT_ALIGNMENT);
-
-        JLabel lblTituloApp = new JLabel("<html><body style='width:225px;'>Control de<br>Visitas Industriales</body></html>");
-        lblTituloApp.setFont(new Font("SansSerif", Font.BOLD, 23));
-        lblTituloApp.setForeground(Color.WHITE);
-        lblTituloApp.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         JSeparator sep = new JSeparator();
         sep.setForeground(new Color(0x1E293B));
@@ -136,31 +134,32 @@ public class LoginView extends JFrame {
         sep.setMaximumSize(new Dimension(Integer.MAX_VALUE, 1));
         sep.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        JLabel lblRolesTitulo = new JLabel("PERFILES DE ACCESO");
-        lblRolesTitulo.setFont(new Font("SansSerif", Font.BOLD, 10));
-        lblRolesTitulo.setForeground(new Color(0x64748B));
-        lblRolesTitulo.setAlignmentX(Component.LEFT_ALIGNMENT);
+        JLabel lblSiglas = new JLabel("SCVI");
+        lblSiglas.setFont(new Font("SansSerif", Font.BOLD, 14));
+        lblSiglas.setForeground(new Color(0xF87171));
+        lblSiglas.setAlignmentX(Component.LEFT_ALIGNMENT);
 
+        JLabel lblTituloApp = new JLabel("<html><body style='width:310px;'>Sistema de Control de<br>Visitas Industriales</body></html>");
+        lblTituloApp.setFont(new Font("SansSerif", Font.BOLD, 28));
+        lblTituloApp.setForeground(Color.WHITE);
+        lblTituloApp.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+        cuerpo.add(lblLogo);
+        cuerpo.add(Box.createVerticalStrut(28));
         cuerpo.add(lblTecNM);
-        cuerpo.add(Box.createVerticalStrut(4));
+        cuerpo.add(Box.createVerticalStrut(6));
         cuerpo.add(lblPlantel);
-        cuerpo.add(Box.createVerticalStrut(24));
-        cuerpo.add(lblTituloApp);
-        cuerpo.add(Box.createVerticalStrut(22));
+        cuerpo.add(Box.createVerticalStrut(28));
         cuerpo.add(sep);
-        cuerpo.add(Box.createVerticalStrut(20));
-        cuerpo.add(lblRolesTitulo);
-        cuerpo.add(Box.createVerticalStrut(12));
-        cuerpo.add(crearItemPerfil("Coordinación Académica", "Evaluación de solicitudes y periodos"));
-        cuerpo.add(Box.createVerticalStrut(10));
-        cuerpo.add(crearItemPerfil("Personal Docente", "Registro de visitas, listas y evidencias"));
-        cuerpo.add(Box.createVerticalStrut(10));
-        cuerpo.add(crearItemPerfil("Comunidad Estudiantil", "Inscripción con NSS y reportes de visita"));
+        cuerpo.add(Box.createVerticalStrut(28));
+        cuerpo.add(lblSiglas);
+        cuerpo.add(Box.createVerticalStrut(6));
+        cuerpo.add(lblTituloApp);
         cuerpo.add(Box.createVerticalGlue());
 
-        JLabel lblDepto = new JLabel("<html><body style='width:275px;'>Departamento de Gestión Tecnológica y Vinculación</body></html>");
-        lblDepto.setFont(new Font("SansSerif", Font.PLAIN, 11));
-        lblDepto.setForeground(new Color(0x64748B));
+        JLabel lblDepto = new JLabel("<html><body style='width:340px;'>Departamento de Gestión Tecnológica y Vinculación<br><span style='color:#64748B;'>Piedras Negras, Coahuila</span></body></html>");
+        lblDepto.setFont(new Font("SansSerif", Font.PLAIN, 12));
+        lblDepto.setForeground(new Color(0x94A3B8));
         lblDepto.setAlignmentX(Component.LEFT_ALIGNMENT);
         cuerpo.add(lblDepto);
 
@@ -168,32 +167,10 @@ public class LoginView extends JFrame {
         return panelIzq;
     }
 
-    private JPanel crearItemPerfil(String titulo, String desc) {
-        JPanel item = new JPanel();
-        item.setLayout(new BoxLayout(item, BoxLayout.Y_AXIS));
-        item.setOpaque(false);
-        item.setAlignmentX(Component.LEFT_ALIGNMENT);
-
-        JLabel lblT = new JLabel("•  " + titulo);
-        lblT.setFont(new Font("SansSerif", Font.BOLD, 12));
-        lblT.setForeground(new Color(0xF1F5F9));
-        lblT.setAlignmentX(Component.LEFT_ALIGNMENT);
-
-        JLabel lblD = new JLabel("    " + desc);
-        lblD.setFont(new Font("SansSerif", Font.PLAIN, 11));
-        lblD.setForeground(new Color(0x94A3B8));
-        lblD.setAlignmentX(Component.LEFT_ALIGNMENT);
-
-        item.add(lblT);
-        item.add(Box.createVerticalStrut(1));
-        item.add(lblD);
-        return item;
-    }
-
     private JPanel crearPanelFormulario() {
         JPanel tarjetaLogin = new JPanel(new GridBagLayout());
         tarjetaLogin.setOpaque(false);
-        tarjetaLogin.setBorder(new EmptyBorder(38, 48, 38, 48));
+        tarjetaLogin.setBorder(new EmptyBorder(54, 72, 54, 72));
 
         GridBagConstraints gbc = new GridBagConstraints();
         gbc.fill = GridBagConstraints.HORIZONTAL;
@@ -201,77 +178,77 @@ public class LoginView extends JFrame {
         gbc.gridx = 0;
 
         JLabel lblBienvenida = new JLabel("Iniciar sesión");
-        lblBienvenida.setFont(new Font("SansSerif", Font.BOLD, 22));
+        lblBienvenida.setFont(new Font("SansSerif", Font.BOLD, 26));
         lblBienvenida.setForeground(COLOR_TEXTO_OSCURO);
         gbc.gridy = 0;
-        gbc.insets = new Insets(0, 0, 4, 0);
+        gbc.insets = new Insets(0, 0, 6, 0);
         tarjetaLogin.add(lblBienvenida, gbc);
 
-        JLabel lblInstruccion = new JLabel("Ingresa tu clave de usuario institucional y contraseña");
-        lblInstruccion.setFont(new Font("SansSerif", Font.PLAIN, 13));
-        lblInstruccion.setForeground(COLOR_TEXTO_SECUND);
+        JLabel lblSubtitulo = new JLabel("Acceso al portal institucional");
+        lblSubtitulo.setFont(new Font("SansSerif", Font.PLAIN, 14));
+        lblSubtitulo.setForeground(COLOR_TEXTO_SECUND);
         gbc.gridy = 1;
-        gbc.insets = new Insets(0, 0, 24, 0);
-        tarjetaLogin.add(lblInstruccion, gbc);
+        gbc.insets = new Insets(0, 0, 34, 0);
+        tarjetaLogin.add(lblSubtitulo, gbc);
 
         JLabel lblUsuario = new JLabel("ID de Usuario");
-        lblUsuario.setFont(new Font("SansSerif", Font.BOLD, 12));
+        lblUsuario.setFont(new Font("SansSerif", Font.BOLD, 13));
         lblUsuario.setForeground(new Color(0x334155));
         gbc.gridy = 2;
-        gbc.insets = new Insets(0, 0, 6, 0);
+        gbc.insets = new Insets(0, 0, 8, 0);
         tarjetaLogin.add(lblUsuario, gbc);
 
         txtUsuario = new JTextField();
-        txtUsuario.setPreferredSize(new Dimension(0, 40));
-        txtUsuario.setFont(new Font("SansSerif", Font.PLAIN, 13));
-        txtUsuario.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "Ingresa tu número de usuario");
+        txtUsuario.setPreferredSize(new Dimension(0, 46));
+        txtUsuario.setFont(new Font("SansSerif", Font.PLAIN, 14));
+        txtUsuario.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "Clave de usuario");
         txtUsuario.putClientProperty(FlatClientProperties.STYLE, "arc: 8; focusWidth: 1; focusedBorderColor: #1B396A");
         txtUsuario.addActionListener(e -> txtContrasena.requestFocusInWindow());
         gbc.gridy = 3;
-        gbc.insets = new Insets(0, 0, 16, 0);
+        gbc.insets = new Insets(0, 0, 22, 0);
         tarjetaLogin.add(txtUsuario, gbc);
 
         JLabel lblContrasena = new JLabel("Contraseña");
-        lblContrasena.setFont(new Font("SansSerif", Font.BOLD, 12));
+        lblContrasena.setFont(new Font("SansSerif", Font.BOLD, 13));
         lblContrasena.setForeground(new Color(0x334155));
         gbc.gridy = 4;
-        gbc.insets = new Insets(0, 0, 6, 0);
+        gbc.insets = new Insets(0, 0, 8, 0);
         tarjetaLogin.add(lblContrasena, gbc);
 
         txtContrasena = new JPasswordField();
-        txtContrasena.setPreferredSize(new Dimension(0, 40));
-        txtContrasena.setFont(new Font("SansSerif", Font.PLAIN, 13));
-        txtContrasena.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "Ingresa tu contraseña");
+        txtContrasena.setPreferredSize(new Dimension(0, 46));
+        txtContrasena.setFont(new Font("SansSerif", Font.PLAIN, 14));
+        txtContrasena.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "••••••••");
         txtContrasena.putClientProperty(FlatClientProperties.STYLE, "arc: 8; focusWidth: 1; focusedBorderColor: #1B396A");
         gbc.gridy = 5;
-        gbc.insets = new Insets(0, 0, 8, 0);
+        gbc.insets = new Insets(0, 0, 12, 0);
         tarjetaLogin.add(txtContrasena, gbc);
 
         chkMostrarPassword = new JCheckBox("Mostrar contraseña");
         chkMostrarPassword.setOpaque(false);
-        chkMostrarPassword.setFont(new Font("SansSerif", Font.PLAIN, 12));
+        chkMostrarPassword.setFont(new Font("SansSerif", Font.PLAIN, 13));
         chkMostrarPassword.setForeground(COLOR_TEXTO_SECUND);
         chkMostrarPassword.setCursor(new Cursor(Cursor.HAND_CURSOR));
         chkMostrarPassword.addActionListener(e ->
                 txtContrasena.setEchoChar(chkMostrarPassword.isSelected() ? (char) 0 : '•')
         );
         gbc.gridy = 6;
-        gbc.insets = new Insets(0, 0, 8, 0);
+        gbc.insets = new Insets(0, 0, 10, 0);
         tarjetaLogin.add(chkMostrarPassword, gbc);
 
         lblEstado = new JLabel(" ");
-        lblEstado.setFont(new Font("SansSerif", Font.BOLD, 12));
+        lblEstado.setFont(new Font("SansSerif", Font.BOLD, 13));
         lblEstado.setForeground(COLOR_ACENTO_GUINDA);
-        lblEstado.setPreferredSize(new Dimension(0, 20));
+        lblEstado.setPreferredSize(new Dimension(0, 22));
         gbc.gridy = 7;
-        gbc.insets = new Insets(2, 0, 10, 0);
+        gbc.insets = new Insets(4, 0, 14, 0);
         tarjetaLogin.add(lblEstado, gbc);
 
-        btnIngresar = new JButton("Ingresar al sistema");
-        btnIngresar.setPreferredSize(new Dimension(0, 42));
+        btnIngresar = new JButton("Ingresar");
+        btnIngresar.setPreferredSize(new Dimension(0, 48));
         btnIngresar.setBackground(COLOR_PRIMARIO_AZUL);
         btnIngresar.setForeground(Color.WHITE);
-        btnIngresar.setFont(new Font("SansSerif", Font.BOLD, 13));
+        btnIngresar.setFont(new Font("SansSerif", Font.BOLD, 14));
         btnIngresar.setFocusPainted(false);
         btnIngresar.setCursor(new Cursor(Cursor.HAND_CURSOR));
         btnIngresar.putClientProperty(FlatClientProperties.STYLE, "arc: 8; borderWidth: 0; hoverBackground: #152C52");
@@ -281,6 +258,55 @@ public class LoginView extends JFrame {
         tarjetaLogin.add(btnIngresar, gbc);
 
         return tarjetaLogin;
+    }
+
+    private Icon obtenerLogoITPN(int size) {
+        URL recursoLogo = LoginView.class.getResource("/logo_itpn.png");
+        if (recursoLogo != null) {
+            Image img = new ImageIcon(recursoLogo).getImage().getScaledInstance(size, size, Image.SCALE_SMOOTH);
+            return new ImageIcon(img);
+        }
+        return new Icon() {
+            @Override
+            public void paintIcon(Component c, Graphics g, int x, int y) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+
+                g2.setColor(new Color(0x1E293B));
+                g2.fillRoundRect(x, y, size, size, 18, 18);
+
+                g2.setColor(new Color(0x334155));
+                g2.setStroke(new BasicStroke(1.5f));
+                g2.drawRoundRect(x, y, size - 1, size - 1, 18, 18);
+
+                // Escudo institucional estilizado
+                int cx = x + size / 2;
+                int top = y + 14;
+                int w = size - 32;
+                int h = size - 28;
+                Polygon escudo = new Polygon(
+                        new int[]{cx - w / 2, cx + w / 2, cx + w / 2, cx, cx - w / 2},
+                        new int[]{top, top, top + (int) (h * 0.65), top + h, top + (int) (h * 0.65)},
+                        5
+                );
+                g2.setColor(COLOR_PRIMARIO_AZUL);
+                g2.fillPolygon(escudo);
+                g2.setColor(new Color(0x94A3B8));
+                g2.setStroke(new BasicStroke(1.6f));
+                g2.drawPolygon(escudo);
+
+                g2.setColor(Color.WHITE);
+                g2.setFont(new Font("SansSerif", Font.BOLD, 14));
+                FontMetrics fm = g2.getFontMetrics();
+                String siglas = "ITPN";
+                g2.drawString(siglas, cx - fm.stringWidth(siglas) / 2, top + (int) (h * 0.48));
+
+                g2.dispose();
+            }
+
+            @Override public int getIconWidth() { return size; }
+            @Override public int getIconHeight() { return size; }
+        };
     }
 
     private Icon crearIconoInstitucional(int size) {
@@ -313,21 +339,18 @@ public class LoginView extends JFrame {
             Graphics2D g2 = (Graphics2D) g.create();
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 
-            // Fondo blanco total con esquinas redondeadas
             g2.setColor(COLOR_TARJETA);
-            g2.fillRoundRect(0, 0, getWidth(), getHeight(), 14, 14);
+            g2.fillRoundRect(0, 0, getWidth(), getHeight(), 16, 16);
 
-            // Panel izquierdo oscuro recortado dentro del borde redondeado
             Shape clipAnterior = g2.getClip();
-            g2.clip(new java.awt.geom.RoundRectangle2D.Float(0, 0, getWidth(), getHeight(), 14, 14));
+            g2.clip(new java.awt.geom.RoundRectangle2D.Float(0, 0, getWidth(), getHeight(), 16, 16));
             g2.setColor(COLOR_PANEL_LATERAL);
-            g2.fillRect(0, 0, 370, getHeight());
+            g2.fillRect(0, 0, ANCHO_PANEL_IZQ, getHeight());
             g2.setClip(clipAnterior);
 
-            // Borde exterior sutil
             g2.setColor(COLOR_BORDE_SUAVE);
             g2.setStroke(new BasicStroke(1f));
-            g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 14, 14);
+            g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 16, 16);
             g2.dispose();
             super.paintComponent(g);
         }
@@ -338,7 +361,7 @@ public class LoginView extends JFrame {
         String contrasena = new String(txtContrasena.getPassword());
 
         if (idTexto.isEmpty() || contrasena.isEmpty()) {
-            lblEstado.setText("Completa todos los campos.");
+            lblEstado.setText("Ingresa tu usuario y contraseña.");
             return;
         }
 
@@ -346,12 +369,12 @@ public class LoginView extends JFrame {
         try {
             idUsuario = Integer.parseInt(idTexto);
         } catch (NumberFormatException ex) {
-            lblEstado.setText("El ID debe ser un número entero.");
+            lblEstado.setText("El ID de usuario debe ser numérico.");
             return;
         }
 
         btnIngresar.setEnabled(false);
-        btnIngresar.setText("Validando...");
+        btnIngresar.setText("Verificando...");
 
         new Thread(() -> {
             try {
@@ -371,21 +394,21 @@ public class LoginView extends JFrame {
                         intentosFallidos++;
                         int restantes = MAX_INTENTOS - intentosFallidos;
                         if (restantes <= 0) {
-                            lblEstado.setText("Límite de intentos alcanzado.");
+                            lblEstado.setText("Acceso bloqueado por múltiples intentos.");
                             btnIngresar.setText("Bloqueado");
                         } else {
                             btnIngresar.setEnabled(true);
-                            btnIngresar.setText("Ingresar al sistema");
-                            lblEstado.setText("Credenciales incorrectas. Restantes: " + restantes);
+                            btnIngresar.setText("Ingresar");
+                            lblEstado.setText("Credenciales incorrectas. Intentos restantes: " + restantes);
                         }
                     }
                 });
             } catch (Exception ex) {
                 SwingUtilities.invokeLater(() -> {
                     btnIngresar.setEnabled(true);
-                    btnIngresar.setText("Ingresar al sistema");
-                    lblEstado.setText("Error de conexión.");
-                    JOptionPane.showMessageDialog(LoginView.this, "Revisa tu conexión a la BD.", "Error", JOptionPane.ERROR_MESSAGE);
+                    btnIngresar.setText("Ingresar");
+                    lblEstado.setText("No se pudo conectar con el servidor.");
+                    JOptionPane.showMessageDialog(LoginView.this, "No se pudo establecer conexión con la base de datos.", "Error de conexión", JOptionPane.ERROR_MESSAGE);
                 });
             }
         }).start();

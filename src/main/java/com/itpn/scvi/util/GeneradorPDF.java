@@ -109,7 +109,7 @@ public class GeneradorPDF {
     }
 
     public static String generarReporteGeneral(Visita v, Docente d, Empresa e, Materia m, List<Object[]> alumnos) {
-        return generarReporteGeneral(v, d, e, m, "Asignado por Coordinación", alumnos);
+        return generarReporteGeneral(v, d, e, m, "", alumnos);
     }
 
     public static String generarReporteGeneral(Visita v, Docente d, Empresa e, Materia m, String infoTransporte, List<Object[]> alumnos) {
@@ -147,16 +147,13 @@ public class GeneradorPDF {
             tablaInfo.setSpacingBefore(6f);
             tablaInfo.setSpacingAfter(12f);
 
-            // AGREGAMOS CARRERA, GRUPO Y SEMESTRE AL PDF
             agregarCeldaDoble(tablaInfo, "Empresa Receptora:", textoSeguro(e.getNombre(), "N/A"), "Folio:", "V-" + v.getIdVisita());
-            agregarCeldaDoble(tablaInfo, "Docente Responsable:", nombreDocente, "Fecha:", String.valueOf(v.getFecha()));
-            agregarCeldaDoble(tablaInfo, "Asignatura:", textoSeguro(m.getNombre(), "N/A"), "Hora:", v.getHora() + " hrs");
+            agregarCeldaDoble(tablaInfo, "Docente Responsable:", nombreDocente, "Fecha y Hora:", v.getFecha() + " • " + v.getHora() + " hrs");
+            agregarCeldaDoble(tablaInfo, "Asignatura:", textoSeguro(m.getNombre(), "N/A"), "Asistentes:", totalAsistentes + " alumno(s)");
 
             String infoGrupo = "Carrera: " + textoSeguro(v.getCarrera(), "N/A") + " | " +
                     "Grupo: " + textoSeguro(v.getGrupo(), "N/A") + " | " +
                     "Semestre: " + v.getSemestre();
-
-            agregarCeldaDoble(tablaInfo, "Transporte / Operador:", textoSeguro(infoTransporte, "Asignado"), "Asistentes:", totalAsistentes + " alumno(s)");
 
             document.add(tablaInfo);
 

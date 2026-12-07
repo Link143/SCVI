@@ -8,7 +8,6 @@ import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import java.awt.*;
 import java.awt.event.ActionEvent;
-import java.util.List;
 
 public class DialogoGestionVisita extends JDialog {
 
@@ -23,23 +22,6 @@ public class DialogoGestionVisita extends JDialog {
     private static final Color COLOR_VERDE          = new Color(0x059669);
     private static final Color COLOR_ROJO           = new Color(0xDC2626);
 
-    private static class ItemTransporte {
-        final int idTransporte;
-        final String nombreChofer;
-        final int capacidad;
-
-        ItemTransporte(int idTransporte, String nombreChofer, int capacidad) {
-            this.idTransporte = idTransporte;
-            this.nombreChofer = nombreChofer;
-            this.capacidad = capacidad;
-        }
-
-        @Override
-        public String toString() {
-            return nombreChofer + " (Cap. " + capacidad + " pasajeros)";
-        }
-    }
-
     private final int idVisita;
     private final String empresa;
     private final String estadoActual;
@@ -48,9 +30,8 @@ public class DialogoGestionVisita extends JDialog {
     private final VistaCoordinador vistaPadre;
 
     private JComboBox<String> cbEstado;
-    private JComboBox<ItemTransporte> cbChofer;
-    private JLabel badgeCapacidad;
-    private JLabel lblEstadoTransporte;
+    private JLabel lblResumenLogistico;
+    private JLabel lblEstadoAviso;
     private JButton btnGuardar;
 
     public DialogoGestionVisita(VistaCoordinador padre, Coordinacion coordinador, int idVisita, String empresa, String estadoActual) {
@@ -62,7 +43,7 @@ public class DialogoGestionVisita extends JDialog {
         this.estadoActual = estadoActual;
         this.visitaService = new VisitaService();
 
-        setSize(580, 540);
+        setSize(600, 560);
         setLocationRelativeTo(padre);
         setLayout(new BorderLayout());
         getContentPane().setBackground(COLOR_FONDO_LIENZO);
@@ -84,7 +65,7 @@ public class DialogoGestionVisita extends JDialog {
         lblTitulo.setForeground(Color.WHITE);
         lblTitulo.setFont(new Font("SansSerif", Font.BOLD, 16));
 
-        JLabel lblSub = new JLabel("Revisión de solicitud, asignación de transporte y cierre de expediente");
+        JLabel lblSub = new JLabel("Dictamen de solicitud, notificación logística a Transporte y cierre de expediente");
         lblSub.setForeground(new Color(0x94A3B8));
         lblSub.setFont(new Font("SansSerif", Font.PLAIN, 12));
 
@@ -148,7 +129,7 @@ public class DialogoGestionVisita extends JDialog {
             ));
             cardRechazada.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-            JLabel lblAviso = new JLabel("<html><body style='width: 440px; color:#991B1B;'>"
+            JLabel lblAviso = new JLabel("<html><body style='width: 460px; color:#991B1B;'>"
                     + "<div style='font-size:13px; font-weight:bold; margin-bottom:6px;'>Solicitud rechazada (estado bloqueado)</div>"
                     + "<div style='font-size:12px;'>Por regla de integridad de la base de datos, no se permite modificar el estado de una visita rechazada.<br><br>"
                     + "Si deseas depurar este registro del historial, puedes eliminarlo desde el botón inferior.</div>"
@@ -180,74 +161,77 @@ public class DialogoGestionVisita extends JDialog {
             cbEstado.setAlignmentX(Component.LEFT_ALIGNMENT);
             cbEstado.putClientProperty(FlatClientProperties.STYLE, "arc: 8");
 
-            JPanel panelTransporte = new JPanel();
-            panelTransporte.setLayout(new BoxLayout(panelTransporte, BoxLayout.Y_AXIS));
-            panelTransporte.setBackground(new Color(0xEFF6FF));
-            panelTransporte.setBorder(BorderFactory.createCompoundBorder(
+            Object[] datosLogistica = visitaService.obtenerAvisoTransporte(idVisita);
+            String textoDatosLogistica;
+            if (datosLogistica != null) {
+                String dir = String.valueOf(datosLogistica[1]);
+                String fecha = String.valueOf(datosLogistica[2]);
+                String hora = String.valueOf(datosLogistica[3]);
+                int totalAlumnos = (int) datosLogistica[4];
+                String carrera = datosLogistica[5] != null ? String.valueOf(datosLogistica[5]) : "General";
+                String grupo = datosLogistica[6] != null ? String.valueOf(datosLogistica[6]) : "—";
+                int semestre = datosLogistica[7] != null ? (int) datosLogistica[7] : 0;
+
+                textoDatosLogistica = "<html><body style='width: 450px; color:#1E293B; font-size:11.5px;'>"
+                        + "<b>Dirección:</b> " + dir + "<br>"
+                        + "<b>Fecha y Hora:</b> " + fecha + " a las " + hora + " hrs<br>"
+                        + "<b>Grupo / Alumnos estimados:</b> " + carrera + " (" + grupo + ", " + semestre + "° sem.) — <b>" + totalAlumnos + " alumnos</b>"
+                        + "</body></html>";
+            } else {
+                textoDatosLogistica = "<html><body style='width: 450px; color:#475569; font-size:11.5px;'>"
+                        + "Se enviarán dirección de la empresa, hora y cantidad de alumnos al Área de Transporte."
+                        + "</body></html>";
+            }
+
+            JPanel panelAvisoTransporte = new JPanel();
+            panelAvisoTransporte.setLayout(new BoxLayout(panelAvisoTransporte, BoxLayout.Y_AXIS));
+            panelAvisoTransporte.setBackground(new Color(0xEFF6FF));
+            panelAvisoTransporte.setBorder(BorderFactory.createCompoundBorder(
                     BorderFactory.createLineBorder(new Color(0xBFDBFE), 1),
                     new EmptyBorder(12, 14, 14, 14)
             ));
-            panelTransporte.setAlignmentX(Component.LEFT_ALIGNMENT);
+            panelAvisoTransporte.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-            JPanel headTrans = new JPanel(new BorderLayout());
-            headTrans.setOpaque(false);
-            headTrans.setAlignmentX(Component.LEFT_ALIGNMENT);
+            JLabel lblTituloAviso = crearLabel("Notificación Automática al Área de Transporte");
+            lblTituloAviso.setForeground(new Color(0x1E3A8A));
+            lblTituloAviso.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-            JLabel lblChoferInfo = crearLabel("Asignar Chofer Oficial:");
+            lblResumenLogistico = new JLabel(textoDatosLogistica);
+            lblResumenLogistico.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-            badgeCapacidad = new JLabel("Capacidad: —");
-            badgeCapacidad.setFont(new Font("SansSerif", Font.BOLD, 11));
-            badgeCapacidad.setForeground(new Color(0x1E40AF));
+            lblEstadoAviso = new JLabel("Al aprobar, el sistema emitirá automáticamente este aviso logístico (sin asignar autobuses directamente).");
+            lblEstadoAviso.setFont(new Font("SansSerif", Font.PLAIN, 11));
+            lblEstadoAviso.setForeground(new Color(0x1E40AF));
+            lblEstadoAviso.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-            headTrans.add(lblChoferInfo, BorderLayout.WEST);
-            headTrans.add(badgeCapacidad, BorderLayout.EAST);
-
-            cbChofer = new JComboBox<>();
-            List<Object[]> transportes = visitaService.obtenerCatalogoTransportes();
-            for (Object[] t : transportes) {
-                cbChofer.addItem(new ItemTransporte((int) t[0], (String) t[1], (int) t[2]));
-            }
-            cbChofer.setMaximumSize(new Dimension(Integer.MAX_VALUE, 38));
-            cbChofer.setPreferredSize(new Dimension(0, 38));
-            cbChofer.setAlignmentX(Component.LEFT_ALIGNMENT);
-            cbChofer.putClientProperty(FlatClientProperties.STYLE, "arc: 8");
-
-            if (cbChofer.getItemCount() > 0) {
-                ItemTransporte primero = (ItemTransporte) cbChofer.getSelectedItem();
-                badgeCapacidad.setText("Capacidad: " + primero.capacidad + " personas");
-            }
-
-            cbChofer.addActionListener(e -> {
-                ItemTransporte sel = (ItemTransporte) cbChofer.getSelectedItem();
-                if (sel != null) {
-                    badgeCapacidad.setText("Capacidad: " + sel.capacidad + " personas");
+            cbEstado.addActionListener((ActionEvent e) -> {
+                String sel = (String) cbEstado.getSelectedItem();
+                if ("Aceptada".equals(sel)) {
+                    panelAvisoTransporte.setBackground(new Color(0xEFF6FF));
+                    lblTituloAviso.setText("Notificación Automática al Área de Transporte");
+                    lblTituloAviso.setForeground(new Color(0x1E3A8A));
+                    lblEstadoAviso.setText("Al aprobar, el sistema emitirá automáticamente este aviso logístico (sin asignar autobuses directamente).");
+                    lblEstadoAviso.setForeground(new Color(0x1E40AF));
+                } else if ("Reprogramacion".equals(sel)) {
+                    panelAvisoTransporte.setBackground(new Color(0xFFFBEB));
+                    lblTituloAviso.setText("Aviso de Reprogramación al Docente");
+                    lblTituloAviso.setForeground(new Color(0x92400E));
+                    lblEstadoAviso.setText("Se notificará automáticamente al docente para que ajuste fecha/hora y reenvíe la solicitud.");
+                    lblEstadoAviso.setForeground(new Color(0xB45309));
+                } else {
+                    panelAvisoTransporte.setBackground(new Color(0xFEF2F2));
+                    lblTituloAviso.setText("Solicitud Rechazada");
+                    lblTituloAviso.setForeground(new Color(0x991B1B));
+                    lblEstadoAviso.setText("No se emitirá aviso al Área de Transporte y la solicitud quedará cerrada.");
+                    lblEstadoAviso.setForeground(new Color(0x991B1B));
                 }
             });
 
-            boolean inicialAceptada = "Aceptada".equals(cbEstado.getSelectedItem());
-            cbChofer.setEnabled(inicialAceptada);
-
-            lblEstadoTransporte = new JLabel(inicialAceptada
-                    ? "Transporte institucional habilitado para asignación"
-                    : "Disponible únicamente al aprobar la visita");
-            lblEstadoTransporte.setFont(new Font("SansSerif", Font.PLAIN, 11));
-            lblEstadoTransporte.setForeground(inicialAceptada ? new Color(0x1E40AF) : COLOR_TEXTO_SECUND);
-            lblEstadoTransporte.setAlignmentX(Component.LEFT_ALIGNMENT);
-
-            cbEstado.addActionListener((ActionEvent e) -> {
-                boolean isAceptada = "Aceptada".equals(cbEstado.getSelectedItem());
-                cbChofer.setEnabled(isAceptada);
-                lblEstadoTransporte.setText(isAceptada
-                        ? "Transporte institucional habilitado para asignación"
-                        : "Bloqueado: no se asigna unidad si la solicitud es rechazada o reprogramada");
-                lblEstadoTransporte.setForeground(isAceptada ? new Color(0x1E40AF) : COLOR_TEXTO_SECUND);
-            });
-
-            panelTransporte.add(headTrans);
-            panelTransporte.add(Box.createVerticalStrut(8));
-            panelTransporte.add(cbChofer);
-            panelTransporte.add(Box.createVerticalStrut(6));
-            panelTransporte.add(lblEstadoTransporte);
+            panelAvisoTransporte.add(lblTituloAviso);
+            panelAvisoTransporte.add(Box.createVerticalStrut(6));
+            panelAvisoTransporte.add(lblResumenLogistico);
+            panelAvisoTransporte.add(Box.createVerticalStrut(8));
+            panelAvisoTransporte.add(lblEstadoAviso);
 
             cardDecision.add(lblSec);
             cardDecision.add(Box.createVerticalStrut(8));
@@ -255,23 +239,43 @@ public class DialogoGestionVisita extends JDialog {
             cardDecision.add(Box.createVerticalStrut(6));
             cardDecision.add(cbEstado);
             cardDecision.add(Box.createVerticalStrut(14));
-            cardDecision.add(panelTransporte);
+            cardDecision.add(panelAvisoTransporte);
 
             cuerpo.add(cardDecision);
 
         } else if ("Aceptada".equals(estadoActual)) {
+            boolean[] pasosDocente = visitaService.obtenerEstadoPasosVisita(idVisita);
+            boolean paso1 = pasosDocente != null && pasosDocente.length >= 1 && pasosDocente[0];
+            boolean paso2 = pasosDocente != null && pasosDocente.length >= 2 && pasosDocente[1];
+            boolean paso3 = pasosDocente != null && pasosDocente.length >= 3 && pasosDocente[2];
+            boolean listaParaConcluir = paso1 && paso2 && paso3;
+
             JPanel cardCurso = new JPanel(new BorderLayout(12, 0));
-            cardCurso.setBackground(new Color(0xF0FDF4));
+            cardCurso.setBackground(listaParaConcluir ? new Color(0xF0FDF4) : new Color(0xFFFBEB));
             cardCurso.setBorder(BorderFactory.createCompoundBorder(
-                    BorderFactory.createMatteBorder(1, 4, 1, 1, COLOR_VERDE),
+                    BorderFactory.createMatteBorder(1, 4, 1, 1, listaParaConcluir ? COLOR_VERDE : new Color(0xD97706)),
                     new EmptyBorder(16, 18, 16, 18)
             ));
             cardCurso.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-            JLabel lblAviso = new JLabel("<html><body style='width: 440px; color:#065F46;'>"
-                    + "<div style='font-size:13px; font-weight:bold; margin-bottom:6px;'>Visita aprobada y en curso</div>"
-                    + "<div style='font-size:12px;'>El transporte institucional ya fue asignado por Coordinación.<br><br>"
-                    + "Una vez que el docente haya validado el acuse y el sistema haya generado el <b>Reporte General en PDF</b>, puedes <b>concluir el expediente</b>.</div>"
+            String tituloCard = listaParaConcluir
+                    ? "Expediente completo y listo para cierre"
+                    : "En espera de seguimiento por parte del docente";
+            String descCard = listaParaConcluir
+                    ? "El docente completó las 3 etapas y adjuntó el acuse firmado. Ya puedes concluir el expediente."
+                    : "El botón <b>Concluir Expediente</b> permanecerá bloqueado hasta que el docente termine sus 3 etapas y suba el acuse:";
+            String colorTexto = listaParaConcluir ? "#065F46" : "#92400E";
+
+            String listaPasosHtml = "<div style='margin-top:8px; font-size:12px; line-height:1.6;'>"
+                    + (paso1 ? "&#10004; <b>Paso 1:</b> Formulario de alumnos activado" : "&#9203; <b>Paso 1:</b> Activar formulario de alumnos <i>(Pendiente)</i>") + "<br>"
+                    + (paso2 ? "&#10004; <b>Paso 2:</b> Pase de lista y asistencia registrados" : "&#9203; <b>Paso 2:</b> Pase de lista y reporte <i>(Pendiente)</i>") + "<br>"
+                    + (paso3 ? "&#10004; <b>Paso 3:</b> Acuse firmado y Reporte General PDF adjuntados" : "&#9203; <b>Paso 3:</b> Adjuntar reporte y acuse PDF <i>(Pendiente)</i>")
+                    + "</div>";
+
+            JLabel lblAviso = new JLabel("<html><body style='width: 460px; color:" + colorTexto + ";'>"
+                    + "<div style='font-size:13px; font-weight:bold; margin-bottom:6px;'>" + tituloCard + "</div>"
+                    + "<div style='font-size:12px;'>" + descCard + "</div>"
+                    + listaPasosHtml
                     + "</body></html>");
             cardCurso.add(lblAviso, BorderLayout.CENTER);
             cuerpo.add(cardCurso);
@@ -285,7 +289,7 @@ public class DialogoGestionVisita extends JDialog {
             ));
             cardConcluida.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-            JLabel lblAviso = new JLabel("<html><body style='width: 440px; color:#1E3A8A;'>"
+            JLabel lblAviso = new JLabel("<html><body style='width: 460px; color:#1E3A8A;'>"
                     + "<div style='font-size:13px; font-weight:bold; margin-bottom:6px;'>Expediente concluido exitosamente</div>"
                     + "<div style='font-size:12px;'>La visita ha sido cerrada y su Reporte General en PDF se encuentra disponible en la pestaña de Reportes / Evidencias.</div>"
                     + "</body></html>");
@@ -324,11 +328,16 @@ public class DialogoGestionVisita extends JDialog {
         panelBotones.add(btnCerrar);
 
         if ("Aceptada".equals(estadoActual)) {
+            boolean listaParaConcluir = visitaService.puedeConcluirVisita(idVisita);
             btnGuardar = new JButton("Concluir Expediente");
-            btnGuardar.setBackground(COLOR_VERDE);
+            btnGuardar.setBackground(listaParaConcluir ? COLOR_VERDE : new Color(0x94A3B8));
             btnGuardar.setForeground(Color.WHITE);
             btnGuardar.setFont(new Font("SansSerif", Font.BOLD, 12));
-            btnGuardar.setCursor(new Cursor(Cursor.HAND_CURSOR));
+            btnGuardar.setEnabled(listaParaConcluir);
+            btnGuardar.setToolTipText(listaParaConcluir
+                    ? "Cerrar definitivamente el expediente de la visita"
+                    : "Bloqueado: el docente debe completar sus 3 etapas y subir el acuse PDF");
+            btnGuardar.setCursor(new Cursor(listaParaConcluir ? Cursor.HAND_CURSOR : Cursor.DEFAULT_CURSOR));
             btnGuardar.putClientProperty(FlatClientProperties.STYLE, "arc: 8; borderWidth: 0; margin: 7,18,7,18");
             btnGuardar.addActionListener(e -> concluirVisita());
             panelBotones.add(btnGuardar);
@@ -383,18 +392,24 @@ public class DialogoGestionVisita extends JDialog {
 
     private void guardarEvaluacion() {
         String nuevoEstado = (String) cbEstado.getSelectedItem();
-        ItemTransporte transporteSel = (ItemTransporte) cbChofer.getSelectedItem();
-
-        if ("Aceptada".equals(nuevoEstado) && transporteSel == null) {
-            JOptionPane.showMessageDialog(this, "Debes seleccionar un chofer del catálogo para aceptar la visita.", "Atención", JOptionPane.WARNING_MESSAGE);
-            return;
-        }
-
-        Integer idTransporte = ("Aceptada".equals(nuevoEstado) && transporteSel != null) ? transporteSel.idTransporte : null;
-        String resultado = visitaService.evaluarSolicitudConTransporte(idVisita, nuevoEstado, coordinador.getIdCoordinacion(), idTransporte);
+        String resultado = visitaService.evaluarSolicitudConAvisoTransporte(idVisita, nuevoEstado, coordinador.getIdCoordinacion());
 
         if ("OK".equals(resultado)) {
-            JOptionPane.showMessageDialog(this, "Evaluación guardada correctamente.", "Éxito", JOptionPane.INFORMATION_MESSAGE);
+            if ("Aceptada".equals(nuevoEstado)) {
+                Object[] aviso = visitaService.obtenerAvisoTransporte(idVisita);
+                String detalleAviso = (aviso != null)
+                        ? "\n\nNOTIFICACIÓN AUTOMÁTICA AL ÁREA DE TRANSPORTE:"
+                        + "\n• Empresa: " + aviso[0]
+                        + "\n• Dirección: " + aviso[1]
+                        + "\n• Fecha y hora: " + aviso[2] + " — " + aviso[3] + " hrs"
+                        + "\n• Cantidad de alumnos: " + aviso[4] + " estudiantes"
+                        : "\n\nSe emitió el aviso logístico al Área de Transporte.";
+                JOptionPane.showMessageDialog(this, "Visita autorizada correctamente." + detalleAviso, "Autorización y Aviso a Transporte", JOptionPane.INFORMATION_MESSAGE);
+            } else if ("Reprogramacion".equals(nuevoEstado)) {
+                JOptionPane.showMessageDialog(this, "Solicitud marcada para Reprogramación.\nSe ha enviado el aviso al docente para que actualice la fecha/hora y la reenvíe.", "Aviso Enviado al Docente", JOptionPane.INFORMATION_MESSAGE);
+            } else {
+                JOptionPane.showMessageDialog(this, "Evaluación guardada correctamente.", "Éxito", JOptionPane.INFORMATION_MESSAGE);
+            }
             dispose();
             vistaPadre.cargarVisitasDesdeBD();
         } else {
@@ -403,6 +418,17 @@ public class DialogoGestionVisita extends JDialog {
     }
 
     private void concluirVisita() {
+        String pendiente = visitaService.obtenerDetallePendienteDocente(idVisita);
+        if (pendiente != null) {
+            JOptionPane.showMessageDialog(
+                    this,
+                    "No se puede concluir la visita todavía.\n" + pendiente,
+                    "Expediente Incompleto",
+                    JOptionPane.WARNING_MESSAGE
+            );
+            return;
+        }
+
         if (JOptionPane.showConfirmDialog(this, "¿Estás seguro de concluir esta visita?", "Confirmar Cierre", JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION) {
             String res = visitaService.concluirVisitaYGenerarPDF(idVisita, coordinador.getIdCoordinacion());
 

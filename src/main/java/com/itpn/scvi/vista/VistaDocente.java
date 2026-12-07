@@ -14,6 +14,8 @@ import javax.swing.table.DefaultTableModel;
 import javax.swing.table.JTableHeader;
 import javax.swing.table.TableRowSorter;
 import java.awt.*;
+import java.sql.Date;
+import java.sql.Time;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -53,8 +55,12 @@ public class VistaDocente extends JFrame {
     private JLabel lblStatSolicitudes, lblStatAceptadas, lblStatReportes;
     private JLabel lblVisitaSeleccionada, lblEstadoVisitaSeleccionada, lblDetalleVisitaSeleccionada;
 
-    // 3 pasos operativos + botón eliminar solicitud (tr_ValidarEliminacionVisita)
-    private JButton btnActivarFormulario, btnHabilitarReporte, btnAdjuntarEvidencias, btnEliminarSolicitud;
+    private JPanel bannerAvisoReprogramacion;
+    private JLabel lblTextoBannerReprogramacion;
+    private boolean alertaInicialMostrada = false;
+
+    private JButton btnActivarFormulario, btnHabilitarReporte, btnAdjuntarEvidencias;
+    private JButton btnReprogramarVisita, btnVerCasosExcepcionales, btnEliminarSolicitud;
 
     private JTable tablaSolicitudes;
     private DefaultTableModel modeloTabla;
@@ -73,7 +79,7 @@ public class VistaDocente extends JFrame {
     }
 
     private void configurarVentana() {
-        setTitle("SCVI - Espacio Docente | ITPN");
+        setTitle("SCVI - Docente | ITPN");
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setExtendedState(JFrame.MAXIMIZED_BOTH);
         getContentPane().setBackground(COLOR_FONDO_LIENZO);
@@ -83,19 +89,52 @@ public class VistaDocente extends JFrame {
     private void inicializarComponentes() {
         add(crearBarraSuperior(), BorderLayout.NORTH);
 
-        JPanel lienzo = new JPanel(new BorderLayout(0, 16));
+        JPanel lienzo = new JPanel(new BorderLayout(0, 14));
         lienzo.setBackground(COLOR_FONDO_LIENZO);
-        lienzo.setBorder(new EmptyBorder(20, 28, 22, 28));
+        lienzo.setBorder(new EmptyBorder(18, 28, 22, 28));
 
-        lienzo.add(crearEncabezadoDocente(), BorderLayout.NORTH);
+        JPanel bloqueNorte = new JPanel();
+        bloqueNorte.setLayout(new BoxLayout(bloqueNorte, BoxLayout.Y_AXIS));
+        bloqueNorte.setOpaque(false);
+        bloqueNorte.add(crearEncabezadoDocente());
+        bloqueNorte.add(Box.createVerticalStrut(12));
+        bloqueNorte.add(crearBannerReprogramacion());
 
-        JPanel centro = new JPanel(new BorderLayout(0, 16));
+        lienzo.add(bloqueNorte, BorderLayout.NORTH);
+
+        JPanel centro = new JPanel(new BorderLayout(0, 14));
         centro.setOpaque(false);
         centro.add(crearBarraContextoDocente(), BorderLayout.NORTH);
         centro.add(crearAreaTrabajoDividida(), BorderLayout.CENTER);
 
         lienzo.add(centro, BorderLayout.CENTER);
         add(lienzo, BorderLayout.CENTER);
+    }
+
+    private JPanel crearBannerReprogramacion() {
+        bannerAvisoReprogramacion = new JPanel(new BorderLayout(12, 0));
+        bannerAvisoReprogramacion.setBackground(new Color(0xFEF3C7));
+        bannerAvisoReprogramacion.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(1, 4, 1, 1, new Color(0xD97706)),
+                new EmptyBorder(10, 16, 10, 16)
+        ));
+        bannerAvisoReprogramacion.setVisible(false);
+
+        lblTextoBannerReprogramacion = new JLabel();
+        lblTextoBannerReprogramacion.setFont(new Font("SansSerif", Font.BOLD, 13));
+        lblTextoBannerReprogramacion.setForeground(new Color(0x92400E));
+
+        JButton btnFiltrarReprog = new JButton("Ver solicitudes");
+        btnFiltrarReprog.setFont(new Font("SansSerif", Font.BOLD, 12));
+        btnFiltrarReprog.setBackground(new Color(0xD97706));
+        btnFiltrarReprog.setForeground(Color.WHITE);
+        btnFiltrarReprog.setCursor(new Cursor(Cursor.HAND_CURSOR));
+        btnFiltrarReprog.putClientProperty(FlatClientProperties.STYLE, "arc: 8; borderWidth: 0; margin: 5,12,5,12");
+        btnFiltrarReprog.addActionListener(e -> txtBuscar.setText("Reprogramacion"));
+
+        bannerAvisoReprogramacion.add(lblTextoBannerReprogramacion, BorderLayout.CENTER);
+        bannerAvisoReprogramacion.add(btnFiltrarReprog, BorderLayout.EAST);
+        return bannerAvisoReprogramacion;
     }
 
     private JPanel crearBarraSuperior() {
@@ -125,33 +164,8 @@ public class VistaDocente extends JFrame {
             txtBuscar.setText("");
         });
 
-        JButton btnNavFormularios = crearBotonNav("Formularios y Lista", false);
-        btnNavFormularios.addActionListener(e -> {
-            marcarPestanaActiva(btnNavFormularios);
-            txtBuscar.setText("Aceptada");
-        });
-
-        JButton btnNavReportes = crearBotonNav("Reportes y Acuses", false);
-        btnNavReportes.addActionListener(e -> {
-            marcarPestanaActiva(btnNavReportes);
-            JOptionPane.showMessageDialog(this, "Usa el panel derecho (Paso 3) para subir tu acuse.", "Ayuda", JOptionPane.INFORMATION_MESSAGE);
-        });
-
-        JButton btnNavEmpresas = crearBotonNav("Empresas", false);
-        btnNavEmpresas.addActionListener(e -> {
-            marcarPestanaActiva(btnNavEmpresas);
-            JOptionPane.showMessageDialog(this, "El catálogo de empresas es administrado por Coordinación.", "Catálogo", JOptionPane.INFORMATION_MESSAGE);
-        });
-
         botonesNav.add(btnNavMisVisitas);
-        botonesNav.add(btnNavFormularios);
-        botonesNav.add(btnNavReportes);
-        botonesNav.add(btnNavEmpresas);
-
         izquierda.add(btnNavMisVisitas);
-        izquierda.add(btnNavFormularios);
-        izquierda.add(btnNavReportes);
-        izquierda.add(btnNavEmpresas);
 
         JPanel derecha = new JPanel(new FlowLayout(FlowLayout.RIGHT, 12, 11));
         derecha.setOpaque(false);
@@ -197,11 +211,11 @@ public class VistaDocente extends JFrame {
         textos.setOpaque(false);
 
         String academia = (docente != null && docente.getAcademia() != null) ? docente.getAcademia() : "Área Académica";
-        JLabel lblTitulo = new JLabel("Mis Solicitudes de Visitas Industriales");
+        JLabel lblTitulo = new JLabel("Mis Visitas Industriales");
         lblTitulo.setFont(new Font("SansSerif", Font.BOLD, 22));
         lblTitulo.setForeground(COLOR_TEXTO_OSCURO);
 
-        JLabel lblSubtitulo = new JLabel(academia + "  •  Solicita visitas, activa formularios y entrega reportes");
+        JLabel lblSubtitulo = new JLabel(academia);
         lblSubtitulo.setFont(new Font("SansSerif", Font.PLAIN, 13));
         lblSubtitulo.setForeground(COLOR_TEXTO_SECUND);
 
@@ -223,7 +237,7 @@ public class VistaDocente extends JFrame {
         if (!periodoAbierto) {
             btnSolicitar.setEnabled(false);
             btnSolicitar.setBackground(new Color(0x94A3B8));
-            btnSolicitar.setText("Periodo Cerrado");
+            btnSolicitar.setText("Periodo cerrado");
         }
 
         encabezado.add(textos, BorderLayout.WEST);
@@ -245,9 +259,9 @@ public class VistaDocente extends JFrame {
         String detallePeriodo = periodoAbierto ? "Recepción de solicitudes activa" : "Fuera de fechas autorizadas";
 
         barraContexto.add(crearTarjetaMetricaTexto("PERIODO DE SOLICITUDES", estadoPeriodo, detallePeriodo, colorPeriodo));
-        barraContexto.add(crearTarjetaMetricaNumero("MIS SOLICITUDES", lblStatSolicitudes, "Registradas en el ciclo", COLOR_PRIMARIO_AZUL));
-        barraContexto.add(crearTarjetaMetricaNumero("VISITAS ACEPTADAS", lblStatAceptadas, "Listas para operar", COLOR_PASO_PROCESO));
-        barraContexto.add(crearTarjetaMetricaNumero("REPORTES / EVIDENCIAS", lblStatReportes, "Pendientes de cierre", new Color(0xD97706)));
+        barraContexto.add(crearTarjetaMetricaNumero("MIS SOLICITUDES", lblStatSolicitudes, "Registradas", COLOR_PRIMARIO_AZUL));
+        barraContexto.add(crearTarjetaMetricaNumero("VISITAS ACEPTADAS", lblStatAceptadas, "Autorizadas", COLOR_PASO_PROCESO));
+        barraContexto.add(crearTarjetaMetricaNumero("REPORTES PENDIENTES", lblStatReportes, "Por entregar", new Color(0xD97706)));
 
         return barraContexto;
     }
@@ -316,13 +330,13 @@ public class VistaDocente extends JFrame {
         JPanel superior = new JPanel(new BorderLayout(12, 0));
         superior.setOpaque(false);
 
-        JLabel lblTituloTabla = new JLabel("Mis Solicitudes");
+        JLabel lblTituloTabla = new JLabel("Solicitudes Registradas");
         lblTituloTabla.setFont(new Font("SansSerif", Font.BOLD, 16));
         lblTituloTabla.setForeground(COLOR_TEXTO_OSCURO);
 
         txtBuscar = new JTextField();
         txtBuscar.setPreferredSize(new Dimension(250, 35));
-        txtBuscar.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "Filtrar por folio, empresa o estado...");
+        txtBuscar.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "Buscar folio, empresa o estado");
         txtBuscar.putClientProperty(FlatClientProperties.TEXT_FIELD_LEADING_ICON, crearIconoLupa());
         txtBuscar.putClientProperty(FlatClientProperties.STYLE, "arc: 8; focusWidth: 1; focusedBorderColor: #1B396A");
         txtBuscar.getDocument().addDocumentListener(new DocumentListener() {
@@ -350,7 +364,7 @@ public class VistaDocente extends JFrame {
                     g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
                     g2.setColor(COLOR_TEXTO_SECUND);
                     g2.setFont(new Font("SansSerif", Font.PLAIN, 14));
-                    String mensaje = "No tienes solicitudes de visita registradas.";
+                    String mensaje = "Sin solicitudes registradas.";
                     FontMetrics fm = g2.getFontMetrics();
                     g2.drawString(mensaje, (getWidth() - fm.stringWidth(mensaje)) / 2, getHeight() / 2);
                     g2.dispose();
@@ -386,7 +400,7 @@ public class VistaDocente extends JFrame {
         tablaSolicitudes.getColumnModel().getColumn(1).setPreferredWidth(155);
         tablaSolicitudes.getColumnModel().getColumn(2).setPreferredWidth(210);
         tablaSolicitudes.getColumnModel().getColumn(3).setPreferredWidth(100);
-        tablaSolicitudes.getColumnModel().getColumn(4).setPreferredWidth(110);
+        tablaSolicitudes.getColumnModel().getColumn(4).setPreferredWidth(115);
         tablaSolicitudes.getColumnModel().getColumn(5).setPreferredWidth(250);
         tablaSolicitudes.getColumnModel().getColumn(4).setCellRenderer(new RenderizadorEstado());
         tablaSolicitudes.getColumnModel().getColumn(5).setCellRenderer(new RenderizadorStepTracker());
@@ -400,7 +414,7 @@ public class VistaDocente extends JFrame {
 
     private JPanel crearPanelOperativoVisita() {
         TarjetaRedondeada panel = new TarjetaRedondeada(12);
-        panel.setLayout(new BorderLayout(0, 14));
+        panel.setLayout(new BorderLayout(0, 12));
         panel.setBorder(new EmptyBorder(18, 20, 18, 20));
         panel.setMinimumSize(new Dimension(350, 0));
 
@@ -408,7 +422,7 @@ public class VistaDocente extends JFrame {
         cabecera.setLayout(new BoxLayout(cabecera, BoxLayout.Y_AXIS));
         cabecera.setOpaque(false);
 
-        JLabel lblEncabezadoPanel = new JLabel("Gestión de Visita Seleccionada");
+        JLabel lblEncabezadoPanel = new JLabel("Seguimiento de Visita");
         lblEncabezadoPanel.setFont(new Font("SansSerif", Font.BOLD, 16));
         lblEncabezadoPanel.setForeground(COLOR_TEXTO_OSCURO);
         lblEncabezadoPanel.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -428,7 +442,7 @@ public class VistaDocente extends JFrame {
         lblVisitaSeleccionada.setForeground(COLOR_PRIMARIO_AZUL);
         lblVisitaSeleccionada.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        lblDetalleVisitaSeleccionada = new JLabel("Selecciona una fila de la tabla izquierda");
+        lblDetalleVisitaSeleccionada = new JLabel("Selecciona una solicitud de la tabla");
         lblDetalleVisitaSeleccionada.setFont(new Font("SansSerif", Font.PLAIN, 12));
         lblDetalleVisitaSeleccionada.setForeground(new Color(0x334155));
         lblDetalleVisitaSeleccionada.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -445,7 +459,7 @@ public class VistaDocente extends JFrame {
         fichaSeleccion.add(lblEstadoVisitaSeleccionada);
 
         cabecera.add(lblEncabezadoPanel);
-        cabecera.add(Box.createVerticalStrut(12));
+        cabecera.add(Box.createVerticalStrut(10));
         cabecera.add(fichaSeleccion);
 
         panel.add(cabecera, BorderLayout.NORTH);
@@ -454,21 +468,45 @@ public class VistaDocente extends JFrame {
         listaAcciones.setLayout(new BoxLayout(listaAcciones, BoxLayout.Y_AXIS));
         listaAcciones.setOpaque(false);
 
-        JLabel lblPasosTitulo = new JLabel("FLUJO OPERATIVO");
+        JLabel lblPasosTitulo = new JLabel("ETAPAS DE LA VISITA");
         lblPasosTitulo.setFont(new Font("SansSerif", Font.BOLD, 11));
         lblPasosTitulo.setForeground(COLOR_TEXTO_SECUND);
         lblPasosTitulo.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        btnActivarFormulario = crearBotonAccionDocente(1, "Activar formulario de alumnos", "Habilita el registro de NSS (11 dígitos)");
+        btnReprogramarVisita = new JButton("Reprogramar solicitud");
+        btnReprogramarVisita.setFont(new Font("SansSerif", Font.BOLD, 12));
+        btnReprogramarVisita.setForeground(Color.WHITE);
+        btnReprogramarVisita.setBackground(new Color(0xD97706));
+        btnReprogramarVisita.setFocusPainted(false);
+        btnReprogramarVisita.setCursor(new Cursor(Cursor.HAND_CURSOR));
+        btnReprogramarVisita.setAlignmentX(Component.LEFT_ALIGNMENT);
+        btnReprogramarVisita.setMaximumSize(new Dimension(Integer.MAX_VALUE, 38));
+        btnReprogramarVisita.setVisible(false);
+        btnReprogramarVisita.putClientProperty(FlatClientProperties.STYLE, "arc: 8; borderWidth: 0");
+        btnReprogramarVisita.addActionListener(e -> accionReprogramarVisita());
+
+        btnActivarFormulario = crearBotonAccionDocente(1, "Activar formulario de alumnos", "Habilitar inscripción de alumnos");
         btnActivarFormulario.addActionListener(e -> accionActivarFormulario());
 
-        btnHabilitarReporte = crearBotonAccionDocente(2, "Pase de lista y habilitar reporte", "Marca asistentes y habilita el formato");
+        btnHabilitarReporte = crearBotonAccionDocente(2, "Pase de lista y reporte", "Registrar asistencia de grupo");
         btnHabilitarReporte.addActionListener(e -> accionHabilitarReporte());
 
-        btnAdjuntarEvidencias = crearBotonAccionDocente(3, "Adjuntar reporte general y acuse PDF", "Envía evidencias a Coordinación");
+        btnAdjuntarEvidencias = crearBotonAccionDocente(3, "Adjuntar reporte y acuse PDF", "Subir documentación final");
         btnAdjuntarEvidencias.addActionListener(e -> accionAdjuntarEvidencias());
 
-        btnEliminarSolicitud = new JButton("Eliminar solicitud seleccionada");
+        btnVerCasosExcepcionales = new JButton("Casos excepcionales");
+        btnVerCasosExcepcionales.setFont(new Font("SansSerif", Font.BOLD, 12));
+        btnVerCasosExcepcionales.setForeground(COLOR_PRIMARIO_AZUL);
+        btnVerCasosExcepcionales.setBackground(new Color(0xEFF6FF));
+        btnVerCasosExcepcionales.setFocusPainted(false);
+        btnVerCasosExcepcionales.setCursor(new Cursor(Cursor.HAND_CURSOR));
+        btnVerCasosExcepcionales.setAlignmentX(Component.LEFT_ALIGNMENT);
+        btnVerCasosExcepcionales.setMaximumSize(new Dimension(Integer.MAX_VALUE, 36));
+        btnVerCasosExcepcionales.setEnabled(false);
+        btnVerCasosExcepcionales.putClientProperty(FlatClientProperties.STYLE, "arc: 8; borderColor: #BFDBFE; borderWidth: 1; hoverBackground: #DBEAFE");
+        btnVerCasosExcepcionales.addActionListener(e -> accionVerCasosExcepcionales());
+
+        btnEliminarSolicitud = new JButton("Eliminar solicitud");
         btnEliminarSolicitud.setFont(new Font("SansSerif", Font.BOLD, 12));
         btnEliminarSolicitud.setForeground(new Color(0x991B1B));
         btnEliminarSolicitud.setBackground(new Color(0xFEF2F2));
@@ -481,13 +519,17 @@ public class VistaDocente extends JFrame {
         btnEliminarSolicitud.addActionListener(e -> accionEliminarSolicitud());
 
         listaAcciones.add(lblPasosTitulo);
-        listaAcciones.add(Box.createVerticalStrut(10));
+        listaAcciones.add(Box.createVerticalStrut(8));
+        listaAcciones.add(btnReprogramarVisita);
+        listaAcciones.add(Box.createVerticalStrut(8));
         listaAcciones.add(btnActivarFormulario);
-        listaAcciones.add(Box.createVerticalStrut(10));
+        listaAcciones.add(Box.createVerticalStrut(8));
         listaAcciones.add(btnHabilitarReporte);
-        listaAcciones.add(Box.createVerticalStrut(10));
+        listaAcciones.add(Box.createVerticalStrut(8));
         listaAcciones.add(btnAdjuntarEvidencias);
-        listaAcciones.add(Box.createVerticalStrut(14));
+        listaAcciones.add(Box.createVerticalStrut(10));
+        listaAcciones.add(btnVerCasosExcepcionales);
+        listaAcciones.add(Box.createVerticalStrut(8));
         listaAcciones.add(btnEliminarSolicitud);
         listaAcciones.add(Box.createVerticalGlue());
 
@@ -497,9 +539,9 @@ public class VistaDocente extends JFrame {
         pieNota.setBackground(new Color(0xF8FAFC));
         pieNota.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createLineBorder(COLOR_BORDE_SUAVE, 1),
-                new EmptyBorder(10, 12, 10, 12)
+                new EmptyBorder(9, 12, 9, 12)
         ));
-        JLabel lblNota = new JLabel("<html><body style='width:270px; color:#475569; font-size:11px;'>Las acciones se desbloquean en secuencia una vez que Coordinación marca la visita como <b>Aceptada</b>.</body></html>");
+        JLabel lblNota = new JLabel("<html><body style='width:270px; color:#475569; font-size:11px;'>Las solicitudes marcadas en <b>Reprogramacion</b> requieren ajuste de fecha y horario para nueva revisión.</body></html>");
         pieNota.add(lblNota, BorderLayout.CENTER);
         panel.add(pieNota, BorderLayout.SOUTH);
 
@@ -511,8 +553,8 @@ public class VistaDocente extends JFrame {
         btn.setHorizontalAlignment(SwingConstants.LEFT);
         btn.setIconTextGap(14);
         btn.setAlignmentX(Component.LEFT_ALIGNMENT);
-        btn.setMaximumSize(new Dimension(Integer.MAX_VALUE, 74));
-        btn.setPreferredSize(new Dimension(0, 74));
+        btn.setMaximumSize(new Dimension(Integer.MAX_VALUE, 68));
+        btn.setPreferredSize(new Dimension(0, 68));
         btn.setFocusPainted(false);
         btn.setCursor(new Cursor(Cursor.HAND_CURSOR));
         aplicarEstiloPaso(btn, numeroPaso, titulo, descripcion, EstadoPaso.BLOQUEADO);
@@ -541,15 +583,15 @@ public class VistaDocente extends JFrame {
         switch (estado) {
             case ACTIVO -> {
                 btn.setBackground(Color.WHITE);
-                btn.putClientProperty(FlatClientProperties.STYLE, "arc: 10; borderColor: #1B396A; borderWidth: 1; hoverBackground: #EFF6FF; margin: 10,14,10,14");
+                btn.putClientProperty(FlatClientProperties.STYLE, "arc: 10; borderColor: #1B396A; borderWidth: 1; hoverBackground: #EFF6FF; margin: 8,14,8,14");
             }
             case COMPLETADO -> {
                 btn.setBackground(new Color(0xF0FDF4));
-                btn.putClientProperty(FlatClientProperties.STYLE, "arc: 10; borderColor: #A7F3D0; borderWidth: 1; margin: 10,14,10,14");
+                btn.putClientProperty(FlatClientProperties.STYLE, "arc: 10; borderColor: #A7F3D0; borderWidth: 1; margin: 8,14,8,14");
             }
             case BLOQUEADO -> {
                 btn.setBackground(new Color(0xF8FAFC));
-                btn.putClientProperty(FlatClientProperties.STYLE, "arc: 10; borderColor: #E2E8F0; borderWidth: 1; margin: 10,14,10,14");
+                btn.putClientProperty(FlatClientProperties.STYLE, "arc: 10; borderColor: #E2E8F0; borderWidth: 1; margin: 8,14,8,14");
             }
         }
     }
@@ -602,7 +644,32 @@ public class VistaDocente extends JFrame {
 
         modeloTabla.setRowCount(0);
         List<Object[]> visitas = visitaService.obtenerVisitasDocente(docente.getIdDocente());
-        for (Object[] fila : visitas) modeloTabla.addRow(fila);
+        List<String> foliosReprogramacion = new ArrayList<>();
+
+        for (Object[] fila : visitas) {
+            modeloTabla.addRow(fila);
+            if ("Reprogramacion".equals(String.valueOf(fila[4]))) {
+                foliosReprogramacion.add(fila[0] + " (" + fila[1] + ")");
+            }
+        }
+
+        if (!foliosReprogramacion.isEmpty()) {
+            String lista = String.join(", ", foliosReprogramacion);
+            lblTextoBannerReprogramacion.setText("Reprogramación solicitada por Coordinación: " + lista);
+            bannerAvisoReprogramacion.setVisible(true);
+
+            if (!alertaInicialMostrada) {
+                alertaInicialMostrada = true;
+                SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(
+                        this,
+                        "Coordinación solicitó reprogramar las siguientes visitas:\n• " + String.join("\n• ", foliosReprogramacion),
+                        "Reprogramación requerida",
+                        JOptionPane.WARNING_MESSAGE
+                ));
+            }
+        } else {
+            bannerAvisoReprogramacion.setVisible(false);
+        }
 
         if (folioSeleccionado != null) {
             for (int i = 0; i < modeloTabla.getRowCount(); i++) {
@@ -638,8 +705,10 @@ public class VistaDocente extends JFrame {
         int filaVista = tablaSolicitudes.getSelectedRow();
         if (filaVista == -1) {
             lblVisitaSeleccionada.setText("Ninguna visita seleccionada");
-            lblDetalleVisitaSeleccionada.setText("Selecciona una fila de la tabla izquierda");
+            lblDetalleVisitaSeleccionada.setText("Selecciona una solicitud de la tabla");
             lblEstadoVisitaSeleccionada.setText("Estado: —");
+            btnReprogramarVisita.setVisible(false);
+            btnVerCasosExcepcionales.setEnabled(false);
             btnEliminarSolicitud.setEnabled(false);
             establecerAccionesHabilitadas(false);
             return;
@@ -658,9 +727,13 @@ public class VistaDocente extends JFrame {
 
         lblVisitaSeleccionada.setText(folio + "  •  " + empresa);
         lblDetalleVisitaSeleccionada.setText(materia + "  •  " + fecha);
-        lblEstadoVisitaSeleccionada.setText("Estado actual: " + estado);
+        lblEstadoVisitaSeleccionada.setText("Estado: " + estado);
+
+        boolean esReprogramacion = "Reprogramacion".equals(estado);
+        btnReprogramarVisita.setVisible(esReprogramacion);
 
         boolean esAceptada = "Aceptada".equals(estado);
+        btnVerCasosExcepcionales.setEnabled(esAceptada || "Concluida".equals(estado));
 
         if (esAceptada || "Concluida".equals(estado)) {
             boolean[] pasos = visitaService.obtenerEstadoPasosVisita(idVisita);
@@ -675,8 +748,8 @@ public class VistaDocente extends JFrame {
             aplicarEstiloPaso(
                     btnActivarFormulario,
                     1,
-                    tieneForm ? "Formulario Activado" : "Activar formulario de alumnos",
-                    tieneForm ? "Completado • Alumnos habilitados" : "Habilita el registro de NSS (11 dígitos)",
+                    tieneForm ? "Formulario activado" : "Activar formulario de alumnos",
+                    tieneForm ? "Alumnos habilitados" : "Habilitar inscripción de alumnos",
                     tieneForm ? EstadoPaso.COMPLETADO : (hab1 ? EstadoPaso.ACTIVO : EstadoPaso.BLOQUEADO)
             );
 
@@ -685,8 +758,8 @@ public class VistaDocente extends JFrame {
             aplicarEstiloPaso(
                     btnHabilitarReporte,
                     2,
-                    tieneRep ? "Reporte Habilitado" : "Pase de lista y habilitar reporte",
-                    tieneRep ? "Completado • Asistencia guardada" : "Marca asistentes y habilita el formato",
+                    tieneRep ? "Reporte habilitado" : "Pase de lista y reporte",
+                    tieneRep ? "Asistencia registrada" : "Registrar asistencia de grupo",
                     tieneRep ? EstadoPaso.COMPLETADO : (hab2 ? EstadoPaso.ACTIVO : EstadoPaso.BLOQUEADO)
             );
 
@@ -695,8 +768,8 @@ public class VistaDocente extends JFrame {
             aplicarEstiloPaso(
                     btnAdjuntarEvidencias,
                     3,
-                    tieneEvidencias ? "Evidencias Adjuntadas" : "Adjuntar reporte general y acuse PDF",
-                    tieneEvidencias ? "Completado • Expediente enviado" : "Envía evidencias a Coordinación",
+                    tieneEvidencias ? "Evidencias adjuntadas" : "Adjuntar reporte y acuse PDF",
+                    tieneEvidencias ? "Documentación enviada" : "Subir documentación final",
                     tieneEvidencias ? EstadoPaso.COMPLETADO : (hab3 ? EstadoPaso.ACTIVO : EstadoPaso.BLOQUEADO)
             );
 
@@ -711,9 +784,9 @@ public class VistaDocente extends JFrame {
         btnAdjuntarEvidencias.setEnabled(habilitado);
 
         EstadoPaso estadoVisual = habilitado ? EstadoPaso.ACTIVO : EstadoPaso.BLOQUEADO;
-        aplicarEstiloPaso(btnActivarFormulario, 1, "Activar formulario de alumnos", "Habilita el registro de NSS (11 dígitos)", estadoVisual);
-        aplicarEstiloPaso(btnHabilitarReporte, 2, "Pase de lista y habilitar reporte", "Marca asistentes y habilita el formato", estadoVisual);
-        aplicarEstiloPaso(btnAdjuntarEvidencias, 3, "Adjuntar reporte general y acuse PDF", "Envía evidencias a Coordinación", estadoVisual);
+        aplicarEstiloPaso(btnActivarFormulario, 1, "Activar formulario de alumnos", "Habilitar inscripción de alumnos", estadoVisual);
+        aplicarEstiloPaso(btnHabilitarReporte, 2, "Pase de lista y reporte", "Registrar asistencia de grupo", estadoVisual);
+        aplicarEstiloPaso(btnAdjuntarEvidencias, 3, "Adjuntar reporte y acuse PDF", "Subir documentación final", estadoVisual);
     }
 
     private void filtrarTabla() {
@@ -730,13 +803,100 @@ public class VistaDocente extends JFrame {
         dialogo.setVisible(true);
     }
 
+    private void accionReprogramarVisita() {
+        int idVisita = obtenerIdVisitaSeleccionada();
+        if (idVisita == -1) return;
+
+        Object[] datosActuales = visitaService.obtenerDatosVisitaParaReprogramar(idVisita);
+        String fechaActual = datosActuales != null && datosActuales[0] != null ? datosActuales[0].toString() : "";
+        String horaActual = datosActuales != null && datosActuales[1] != null ? datosActuales[1].toString() : "09:00";
+        if (horaActual.length() >= 5) horaActual = horaActual.substring(0, 5);
+        String propositoActual = datosActuales != null && datosActuales[2] != null ? datosActuales[2].toString() : "";
+
+        JPanel panel = new JPanel();
+        panel.setLayout(new BoxLayout(panel, BoxLayout.Y_AXIS));
+
+        JLabel lblInfo = new JLabel("<html><body style='width:340px;'>Actualiza la fecha y horario de la visita <b>V-" + idVisita + "</b> para su revisión.</body></html>");
+        JTextField txtFecha = new JTextField(fechaActual, 15);
+        JTextField txtHora = new JTextField(horaActual, 15);
+        JTextArea txtProp = new JTextArea(propositoActual, 3, 25);
+        txtProp.setLineWrap(true);
+        txtProp.setWrapStyleWord(true);
+
+        panel.add(lblInfo);
+        panel.add(Box.createVerticalStrut(10));
+        panel.add(new JLabel("Nueva fecha (AAAA-MM-DD):"));
+        panel.add(txtFecha);
+        panel.add(Box.createVerticalStrut(8));
+        panel.add(new JLabel("Nueva hora (HH:MM, 08:00 - 16:00):"));
+        panel.add(txtHora);
+        panel.add(Box.createVerticalStrut(8));
+        panel.add(new JLabel("Observaciones / Motivo:"));
+        panel.add(new JScrollPane(txtProp));
+
+        int opt = JOptionPane.showConfirmDialog(
+                this,
+                panel,
+                "Reprogramar Visita V-" + idVisita,
+                JOptionPane.OK_CANCEL_OPTION,
+                JOptionPane.PLAIN_MESSAGE
+        );
+
+        if (opt == JOptionPane.OK_OPTION) {
+            try {
+                Date nuevaFecha = Date.valueOf(txtFecha.getText().trim());
+                String hRaw = txtHora.getText().trim();
+                if (hRaw.length() == 5) hRaw += ":00";
+                Time nuevaHora = Time.valueOf(hRaw);
+
+                String res = visitaService.reprogramarVisita(idVisita, docente.getIdDocente(), nuevaFecha, nuevaHora, txtProp.getText());
+                if ("OK".equals(res)) {
+                    JOptionPane.showMessageDialog(this, "Solicitud V-" + idVisita + " reprogramada y enviada a Coordinación.", "Solicitud enviada", JOptionPane.INFORMATION_MESSAGE);
+                    actualizarTabla();
+                } else {
+                    JOptionPane.showMessageDialog(this, res, "Validación", JOptionPane.ERROR_MESSAGE);
+                }
+            } catch (IllegalArgumentException ex) {
+                JOptionPane.showMessageDialog(this, "Formato inválido. Usa AAAA-MM-DD para la fecha y HH:MM para la hora.", "Error de formato", JOptionPane.ERROR_MESSAGE);
+            }
+        }
+    }
+
+    private void accionVerCasosExcepcionales() {
+        int idVisita = obtenerIdVisitaSeleccionada();
+        if (idVisita == -1) return;
+
+        List<Object[]> casos = visitaService.obtenerCasosExcepcionalesVisita(idVisita);
+        if (casos.isEmpty()) {
+            JOptionPane.showMessageDialog(this, "No hay casos excepcionales registrados en la visita V-" + idVisita + ".", "Casos excepcionales", JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
+
+        String[] cols = {"No. Control", "Alumno", "NSS", "Observación / Caso Excepcional"};
+        DefaultTableModel mod = new DefaultTableModel(cols, 0) {
+            @Override public boolean isCellEditable(int r, int c) { return false; }
+        };
+        for (Object[] c : casos) mod.addRow(c);
+
+        JTable tbl = new JTable(mod);
+        tbl.setRowHeight(32);
+        tbl.getColumnModel().getColumn(0).setPreferredWidth(90);
+        tbl.getColumnModel().getColumn(1).setPreferredWidth(180);
+        tbl.getColumnModel().getColumn(2).setPreferredWidth(100);
+        tbl.getColumnModel().getColumn(3).setPreferredWidth(280);
+
+        JScrollPane sp = new JScrollPane(tbl);
+        sp.setPreferredSize(new Dimension(660, 220));
+        JOptionPane.showMessageDialog(this, sp, "Casos Excepcionales • V-" + idVisita, JOptionPane.INFORMATION_MESSAGE);
+    }
+
     private void accionActivarFormulario() {
         int idVisita = obtenerIdVisitaSeleccionada();
         if (idVisita == -1) return;
 
         String resultado = visitaService.activarFormularioVisita(idVisita, docente.getIdDocente());
         if ("OK".equals(resultado)) {
-            JOptionPane.showMessageDialog(this, "Formulario activado exitosamente.", "Éxito", JOptionPane.INFORMATION_MESSAGE);
+            JOptionPane.showMessageDialog(this, "Formulario activado correctamente.", "Confirmación", JOptionPane.INFORMATION_MESSAGE);
             actualizarTabla();
         } else {
             JOptionPane.showMessageDialog(this, resultado, "Error", JOptionPane.ERROR_MESSAGE);
@@ -763,19 +923,18 @@ public class VistaDocente extends JFrame {
 
         int confirm = JOptionPane.showConfirmDialog(
                 this,
-                "¿Deseas eliminar permanentemente la solicitud V-" + idVisita + "?",
-                "Confirmar Eliminación",
+                "¿Eliminar permanentemente la solicitud V-" + idVisita + "?",
+                "Confirmar eliminación",
                 JOptionPane.YES_NO_OPTION,
                 JOptionPane.WARNING_MESSAGE
         );
         if (confirm == JOptionPane.YES_OPTION) {
             String resultado = visitaService.eliminarVisita(idVisita);
             if ("OK".equals(resultado)) {
-                JOptionPane.showMessageDialog(this, "Solicitud V-" + idVisita + " eliminada correctamente.", "Eliminada", JOptionPane.INFORMATION_MESSAGE);
+                JOptionPane.showMessageDialog(this, "Solicitud V-" + idVisita + " eliminada.", "Solicitud eliminada", JOptionPane.INFORMATION_MESSAGE);
                 actualizarTabla();
             } else {
-                // Muestra el mensaje exacto de tr_ValidarEliminacionVisita si la visita está Aceptada o Concluida
-                JOptionPane.showMessageDialog(this, resultado, "Operación Bloqueada por Trigger", JOptionPane.ERROR_MESSAGE);
+                JOptionPane.showMessageDialog(this, resultado, "No se pudo eliminar", JOptionPane.ERROR_MESSAGE);
             }
         }
     }
@@ -783,7 +942,7 @@ public class VistaDocente extends JFrame {
     private int obtenerIdVisitaSeleccionada() {
         int fila = tablaSolicitudes.getSelectedRow();
         if (fila == -1) {
-            JOptionPane.showMessageDialog(this, "Selecciona una visita primero.", "Atención", JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(this, "Selecciona una visita de la tabla.", "Aviso", JOptionPane.WARNING_MESSAGE);
             return -1;
         }
         int filaModelo = tablaSolicitudes.convertRowIndexToModel(fila);
@@ -999,6 +1158,7 @@ public class VistaDocente extends JFrame {
                         case "En Proceso" -> { pasosActivos = 3; colorActivo = COLOR_PASO_PROCESO; }
                         case "Concluida" -> { pasosActivos = 4; colorActivo = COLOR_PASO_ACTIVO; }
                         case "Rechazada" -> { pasosActivos = 2; colorActivo = COLOR_ROJO_TEXTO; }
+                        case "Reprogramacion" -> { pasosActivos = 2; colorActivo = new Color(0xD97706); }
                         default -> { pasosActivos = 1; colorActivo = COLOR_PASO_PROCESO; }
                     }
                     g2.setColor(COLOR_PASO_INACTIVO);
