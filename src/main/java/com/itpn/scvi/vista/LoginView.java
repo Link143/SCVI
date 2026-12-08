@@ -12,6 +12,9 @@ import javax.swing.border.EmptyBorder;
 import java.awt.*;
 import java.awt.event.ActionEvent;
 import java.net.URL;
+import java.awt.image.BufferedImage;
+import javax.imageio.ImageIO;
+
 
 public class LoginView extends JFrame {
 
@@ -115,8 +118,9 @@ public class LoginView extends JFrame {
         cuerpo.setOpaque(false);
         cuerpo.setBorder(new EmptyBorder(52, 46, 46, 46));
 
-        JLabel lblLogo = new JLabel(obtenerLogoITPN(84));
+        JLabel lblLogo = new JLabel(cargarLogoITPN(82, 82));
         lblLogo.setAlignmentX(Component.LEFT_ALIGNMENT);
+
 
         JLabel lblTecNM = new JLabel("TECNOLÓGICO NACIONAL DE MÉXICO");
         lblTecNM.setFont(new Font("SansSerif", Font.BOLD, 12));
@@ -413,4 +417,34 @@ public class LoginView extends JFrame {
             }
         }).start();
     }
+
+    private Icon cargarLogoITPN(int maxAncho, int maxAlto) {
+        try (var stream = getClass().getResourceAsStream("/img/logo_itpn.png")) {
+            if (stream != null) {
+                BufferedImage original = ImageIO.read(stream);
+                if (original != null) {
+                    double escala = Math.min(
+                            (double) maxAncho / original.getWidth(),
+                            (double) maxAlto / original.getHeight()
+                    );
+                    int anchoFinal = Math.max(1, (int) Math.round(original.getWidth() * escala));
+                    int altoFinal = Math.max(1, (int) Math.round(original.getHeight() * escala));
+
+                    BufferedImage escalada = new BufferedImage(anchoFinal, altoFinal, BufferedImage.TYPE_INT_ARGB);
+                    Graphics2D g2 = escalada.createGraphics();
+                    g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+                    g2.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
+                    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                    g2.drawImage(original, 0, 0, anchoFinal, altoFinal, null);
+                    g2.dispose();
+
+                    return new ImageIcon(escalada);
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return new ImageIcon(new BufferedImage(maxAncho, maxAlto, BufferedImage.TYPE_INT_ARGB));
+    }
+
+
 }

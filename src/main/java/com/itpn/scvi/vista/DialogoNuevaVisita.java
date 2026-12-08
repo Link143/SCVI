@@ -14,7 +14,10 @@ import javax.swing.border.EmptyBorder;
 import java.awt.*;
 import java.sql.Date;
 import java.sql.Time;
+import java.text.Normalizer;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 public class DialogoNuevaVisita extends JDialog {
 
@@ -47,7 +50,7 @@ public class DialogoNuevaVisita extends JDialog {
         this.visitaService = new VisitaService();
         this.periodoService = new PeriodoService();
 
-        setSize(680, 760); // Aumenté un poco el alto para que quepa todo
+        setSize(680, 760);
         setMinimumSize(new Dimension(620, 700));
         setLocationRelativeTo(padre);
         setLayout(new BorderLayout());
@@ -94,11 +97,10 @@ public class DialogoNuevaVisita extends JDialog {
         cbCarrera = new JComboBox<>(new String[]{"ISC", "IGE", "II", "IE", "CP", "IM"});
         cbCarrera.setPreferredSize(new Dimension(0, 36));
         cbCarrera.putClientProperty(FlatClientProperties.STYLE, "arc: 8");
-        cbCarrera.setEnabled(false); // BLOQUEADA
+        cbCarrera.setEnabled(false);
         cbCarrera.setBackground(new Color(0xF8FAFC));
         cardAcademica.add(cbCarrera, g1);
 
-        // Nuevos campos: Grupo y Semestre
         g1.gridy = 3; g1.gridx = 0;
         cardAcademica.add(crearLabel("Grupo:"), g1);
         g1.gridx = 1;
@@ -112,7 +114,7 @@ public class DialogoNuevaVisita extends JDialog {
 
         g1.gridx = 1;
         cbSemestre = new JComboBox<>(new Integer[]{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12});
-        cbSemestre.setSelectedIndex(4); // Default 5
+        cbSemestre.setSelectedIndex(4);
         cbSemestre.setPreferredSize(new Dimension(0, 36));
         cbSemestre.putClientProperty(FlatClientProperties.STYLE, "arc: 8");
         cardAcademica.add(cbSemestre, g1);
@@ -205,7 +207,6 @@ public class DialogoNuevaVisita extends JDialog {
         scrollPrincipal.getVerticalScrollBar().setUnitIncrement(14);
         add(scrollPrincipal, BorderLayout.CENTER);
 
-        // Pie de botones
         JPanel panelBotones = new JPanel(new FlowLayout(FlowLayout.RIGHT, 12, 12));
         panelBotones.setBackground(COLOR_TARJETA);
         panelBotones.setBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, COLOR_BORDE_SUAVE));
@@ -232,12 +233,12 @@ public class DialogoNuevaVisita extends JDialog {
     }
 
     private void autocompletarCarrera() {
-        String academia = docente.getAcademia().toLowerCase();
+        String academia = normalizarTexto(docente.getAcademia());
         if (academia.contains("sistemas")) cbCarrera.setSelectedItem("ISC");
         else if (academia.contains("industrial")) cbCarrera.setSelectedItem("II");
         else if (academia.contains("electrica")) cbCarrera.setSelectedItem("IE");
         else if (academia.contains("economico")) cbCarrera.setSelectedItem("IGE");
-        else if (academia.contains("basicas")) cbCarrera.setSelectedItem("IM"); // O CB
+        else if (academia.contains("basicas")) cbCarrera.setSelectedItem("IM");
     }
 
     private JPanel crearCabeceraDialogo(String titulo, String subtitulo) {
@@ -312,10 +313,51 @@ public class DialogoNuevaVisita extends JDialog {
             cbEmpresas.addItem(e);
         }
 
-        List<Materia> materias = visitaService.obtenerMateriasDisponibles();
-        for (Materia m : materias) {
+        String carreraAsignada = String.valueOf(cbCarrera.getSelectedItem());
+        List<Materia> todasLasMaterias = visitaService.obtenerMateriasDisponibles();
+        List<Materia> materiasFiltradas = new ArrayList<>();
+
+        for (Materia m : todasLasMaterias) {
+            if (esMateriaDeCarrera(m, carreraAsignada)) {
+                materiasFiltradas.add(m);
+            }
+        }
+
+        List<Materia> listaFinal = materiasFiltradas.isEmpty() ? todasLasMaterias : materiasFiltradas;
+        for (Materia m : listaFinal) {
             cbMaterias.addItem(m);
         }
+    }
+
+    private boolean esMateriaDeCarrera(Materia m, String carrera) {
+        if (m == null || carrera == null) return false;
+        String nombreRaw = (m.getNombre() != null && !m.getNombre().isBlank()) ? m.getNombre() : m.toString();
+        String nombre = normalizarTexto(nombreRaw);
+
+        return switch (carrera.toUpperCase(Locale.ROOT)) {
+            case "ISC" -> nombre.contains("ingenieria de software")
+                    || nombre.contains("base de datos");
+            case "IE" -> nombre.contains("diodos y transistores")
+                    || nombre.contains("maquinas electricas");
+            case "IGE" -> nombre.contains("gestion de costos")
+                    || nombre.contains("mercadotecnia");
+            case "CP" -> nombre.contains("macroeconomia")
+                    || nombre.contains("contabilidad avanzada");
+            case "II" -> nombre.contains("almacenes")
+                    || nombre.contains("inventarios")
+                    || nombre.contains("ergonomia");
+            case "IM" -> nombre.contains("analisis de fluidos")
+                    || nombre.contains("termodinamica")
+                    || nombre.contains("mecanismos");
+            default -> true;
+        };
+    }
+
+    private String normalizarTexto(String texto) {
+        if (texto == null) return "";
+        String sinAcentos = Normalizer.normalize(texto, Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "");
+        return sinAcentos.toLowerCase(Locale.ROOT).trim();
     }
 
     private void guardarVisita() {
@@ -365,7 +407,6 @@ public class DialogoNuevaVisita extends JDialog {
             v.setIdMateria(matSeleccionada.getIdMateria());
             v.setIdPeriodo(periodoActivo.getIdPeriodo());
 
-            // Nuevos datos capturados
             v.setCarrera(String.valueOf(cbCarrera.getSelectedItem()));
             v.setGrupo(String.valueOf(cbGrupo.getSelectedItem()));
             v.setSemestre((Integer) cbSemestre.getSelectedItem());
